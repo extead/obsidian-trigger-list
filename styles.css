@@ -27,7 +27,10 @@
 .tl-scheduled-count { display: inline-flex; align-items: center; gap: 4px; margin-left: 0; white-space: nowrap; flex-shrink: 0; }
 .tl-scheduled-icon { display: inline-flex; align-items: center; }
 .tl-scheduled-icon svg { width: 13px; height: 13px; stroke-width: 1.75; }
-.tl-card { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 8px; background: var(--background-primary); background: color-mix(in srgb, var(--tl-status-color) 10%, var(--background-primary)); border: 1px solid var(--tl-line); border-inline-start: 3px solid var(--tl-status-color); border-radius: 8px; padding: 8px; margin: 6px 0; min-width: 0; }
+.tl-card { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 8px; background: var(--background-primary); border: 1px solid var(--tl-line); border-inline-start: 3px solid var(--tl-status-color); border-radius: 8px; padding: 8px; margin: 6px 0; min-width: 0; }
+@supports (background: color-mix(in srgb, black, white)) {
+  .tl-card { background: color-mix(in srgb, var(--tl-status-color) 10%, var(--background-primary)); }
+}
 .tl-card-content { min-width: 0; }
 .tl-card.is-done { --tl-status-color: var(--text-faint); }
 .tl-card-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -131,38 +134,42 @@
 
   .tl-map-controls button, .tl-graph-inspector button { min-height: 44px; min-width: 44px; }
   .tl-graph-layout { min-height: 0; }
-  .tl-graph-canvas { min-height: 300px; height: 55vh; height: 55dvh; touch-action: none; }
+  .tl-graph-canvas { min-height: 300px; height: 55vh; touch-action: none; }
   .tl-graph-sidebar { padding: 12px; }
   .tl-graph-sidebar select { min-height: 44px; font-size: 16px; }
-  .modal:has(.tl-modal) { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
+  .modal.tl-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); --tl-viewport: 100vh; max-height: calc(var(--tl-viewport) - 24px); padding: 16px; }
+  @supports (height: 100dvh) {
+    .tl-graph-canvas { height: 55dvh; }
+    .modal.tl-dialog { --tl-viewport: 100dvh; }
+  }
   .tl-modal input, .tl-modal select, .tl-modal textarea { font-size: 16px; }
   .tl-modal input, .tl-modal select, .tl-modal button { min-height: 44px; }
   .tl-modal .tl-actions { position: sticky; bottom: 0; background: var(--background-primary); padding: 10px 0 calc(4px + env(safe-area-inset-bottom, 0px)); margin-top: 12px; z-index: 5; }
   .tl-modal .tl-actions button { flex: 1; }
   /* Keep task controls outside the scrolling fields, including the suggestion list. */
-  .modal:has(.tl-task-form) {
+  .modal.tl-task-dialog {
     /* The dialog is centered. Reserve safe areas outside it, not inside the header. */
     --tl-inset: max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
-    max-height: calc(100dvh - 24px - 2 * var(--tl-inset));
+    max-height: calc(var(--tl-viewport) - 24px - 2 * var(--tl-inset));
     padding: 16px 20px 14px;
     overflow: hidden;
   }
   /* The task form has its own heading and close button. */
-  .modal:has(.tl-task-form) > .modal-header,
-  .modal:has(.tl-task-form) > :is(.modal-header-button, .modal-close-button) { display: none; }
-  .modal-content.tl-modal:has(.tl-task-form) { padding: 0; margin: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .modal.tl-task-dialog > .modal-header,
+  .modal.tl-task-dialog > :is(.modal-header-button, .modal-close-button) { display: none; }
+  .tl-task-dialog .modal-content.tl-modal { padding: 0; margin: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   .tl-task-form {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) auto;
     grid-template-rows: auto auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 8px;
+    gap: 0 8px;
     min-height: 0;
   }
   .tl-task-form > h2 { grid-area: 1 / 2; margin: 0; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
-  .tl-task-form > .tl-actions { display: contents; }
+  .tl-task-form > .tl-actions { grid-area: 1 / 3; position: static; margin: 0; padding: 0; background: transparent; }
   .tl-task-form > .tl-actions > button[type="button"] { display: none; }
-  .tl-task-form > .tl-actions > .mod-cta { grid-area: 1 / 3; width: auto; padding: 0 12px; }
+  .tl-task-form > .tl-actions > .mod-cta { width: auto; padding: 0 12px; }
   .tl-modal .tl-task-form > button.tl-task-close {
     grid-area: 1 / 1;
     display: grid;

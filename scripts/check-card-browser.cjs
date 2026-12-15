@@ -18,6 +18,23 @@ async function checkForm(page, width, language) {
   const title = page.getByPlaceholder(text.title);
   const date = page.locator('input[type=date]').first();
   const save = page.getByRole('button', { name: text.save, exact: true });
+  const close = page.locator('.tl-task-close');
+  assert.equal(await close.isVisible(), width <= 650);
+  if (width <= 650) {
+    const heading = await page.locator('.tl-task-form > h2').boundingBox();
+    const left = await close.boundingBox(), right = await save.boundingBox();
+    assert.ok(left.x + left.width <= heading.x && heading.x + heading.width <= right.x);
+    assert.ok(Math.abs(left.y - right.y) < 1 && right.x + right.width <= width);
+    await page.setViewportSize({ width, height: 320 });
+    const before = await save.boundingBox();
+    const scrollTop = await page.locator('.tl-task-fields').evaluate(fields => {
+      fields.scrollTop = fields.scrollHeight;
+      return fields.scrollTop;
+    });
+    assert.ok(scrollTop > 0);
+    assert.deepEqual(await save.boundingBox(), before);
+    await page.setViewportSize({ width, height: 844 });
+  }
   assert.equal(await date.isVisible(), false);
   await title.fill('Проверить форму');
   await page.getByText(text.date, { exact: true }).click();

@@ -186,9 +186,11 @@ class EditModal extends Modal {
     const { plugin: p, kind, value: v, contentEl: root } = this;
     const expectedSource = p.source;
     const taskId = v.id || uid();
+    this.modalEl.classList.add('tl-dialog');
     root.classList.add('tl-modal');
     const form = el(root, 'form', kind === 'task' ? 'tl-task-form' : '');
     if (kind === 'task') {
+      this.modalEl.classList.add('tl-task-dialog');
       const close = button(form, '', () => this.close(), 'tl-task-close');
       close.setAttribute('aria-label', translate('close'));
       setIcon(close, 'x');
@@ -288,6 +290,7 @@ class RecallModal extends Modal {
       }
     }
     visit(null, []);
+    this.modalEl.classList.add('tl-dialog');
     root.classList.add('tl-modal');
     el(root, 'h2', '', translate('recall'));
     if (!prompts.length) {

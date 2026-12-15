@@ -46,7 +46,7 @@ class Plugin {
   addCommand(cmd) { this.commands.push(cmd); }
 }
 class ItemView { constructor() { this.contentEl = new Element('div', document); } }
-class Modal { constructor() { this.contentEl = new Element('div', document); } open() { Modal.current = this; this.onOpen(); } close() { this.onClose(); } }
+class Modal { constructor() { this.modalEl = new Element('div', document); this.contentEl = new Element('div', document); } open() { Modal.current = this; this.onOpen(); } close() { this.onClose(); } }
 let appLanguage = 'ru';
 const original = Module._load;
 Module._load = function(name, ...args) { return name === 'obsidian' ? { Plugin, ItemView, Modal, getLanguage: () => appLanguage, setIcon: (node, name) => node.setAttribute('data-icon', name), Notice: class { constructor(message) { notices.push(message); } }, TFile } : original.call(this, name, ...args); };

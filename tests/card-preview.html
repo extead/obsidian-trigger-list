@@ -1,6 +1,13 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Trigger List card preview</title>
 <link rel="stylesheet" href="../styles.css">
-<style>body{font:16px system-ui;max-width:620px;margin:auto;padding:12px;--background-primary:white;--background-modifier-border:#ddd;--text-normal:#222}</style><script>var module={exports:{}},require=()=>({setIcon:(el)=>el.textContent="×",Plugin:class{},ItemView:class{},Modal:class {open(){this.contentEl=document.body.appendChild(document.createElement('main'));this.onOpen()}close(){this.contentEl.remove()} }});</script>
+<style>body{font:16px system-ui;max-width:620px;margin:auto;padding:0;--background-primary:white;--background-modifier-border:#ddd;--text-normal:#222}
+.modal { display:flex; flex-direction:column; margin:auto; box-sizing:border-box }
+.modal-content { min-height:0 }
+</style><script>var module={exports:{}},require=()=>({setIcon:(el)=>el.textContent="×",Plugin:class{},ItemView:class{},Modal:class {open(){this.modalEl=document.body.appendChild(document.createElement('div'));
+this.modalEl.className='modal';
+this.contentEl=this.modalEl.appendChild(document.createElement('main'));
+this.contentEl.className='modal-content';
+this.onOpen()}close(){this.modalEl.remove()} }});</script>
 <body>
 <script src="../main.js"></script>
 <script>
