@@ -1,94 +1,33 @@
 # Trigger List
 
-**Remember what matters. Clear your mind. Focus on what comes next.**
+**What might I be forgetting?**
 
-Trigger List is an Obsidian plugin that helps you recall unfinished business, capture commitments, and decide what to do next. You can plan several steps ahead and keep future actions out of your daily task list until they become relevant.
+You’ve checked off every task on your list. Then you see **Personal Life → Promises** and remember you promised Maya a book recommendation. That category was empty. Just seeing its name helped you remember.
 
-[Getting started](#getting-started) · [Commands](#commands-and-hotkeys) · [Concept](#the-concept) · [Use cases](#use-cases) · [Views](#three-views-one-system) · [Controls](#controls) · [Markdown format](MARKDOWN.md)
+In **Recall**, Trigger List walks you through [90 customizable categories](CATEGORIES.md) one at a time. Capture the first action that comes to mind, then decide what deserves your attention today.
+
+Plan your day in **Kanban**, explore a project in **Mind map**, or review a category in **Outline**. All three views share one Markdown note in your vault. Trigger List works offline and requires no account.
 
 ## Getting started
 
-Requires Obsidian 1.5.0 or later. The interface and starter categories use Russian when Obsidian is set to Russian and English otherwise. A new list starts with [the full set of starter categories](CATEGORIES.md) and no tasks.
+1. In Obsidian 1.5.0 or later, open **Settings → Community plugins → Browse**. Search for [Trigger List](https://community.obsidian.md/plugins/trigger-list), install it, and select **Enable**.
+2. Open the command palette and run **Trigger List: Recall**. You can start from any note.
+3. When you reach **Health → Healthcare → Dentist**, ask yourself when you last had a checkup. If it’s time, type “Call the dentist” and press Enter. Otherwise, select **Next**.
+4. Close Recall and run **Trigger List: Open Trigger List**. Your new task is already in **To do**. If you plan to call today, drag it to **Do today**.
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the same GitHub release. For a source checkout, run `npm run build` with Node.js 22 or later to generate `main.js`. No dependency installation is required.
-2. Put the three files in `.obsidian/plugins/trigger-list/` inside your vault. Restart Obsidian and enable **Trigger List** under **Settings → Community plugins**.
-3. Run **Trigger List: Open Trigger List** from the command palette. Choose **Recall** to review the starter categories or **+ Task** to capture a single task.
+Already know what you need to do? Run **Trigger List: Add task** to capture it directly.
 
-### Local data and privacy
-
-Trigger List works offline without an account, telemetry, or external services. The plugin opens `Trigger List.md` in the vault root regardless of the interface language. If that file is missing, it searches Markdown notes for the task block. It opens a single match, creates a new note if none match, or asks you to resolve a conflict if several match.
-
-The plugin stores tasks, categories, and map positions in the note. Keep the HTML comments intact when editing by hand. They preserve task IDs, order, dates, and dependencies. All future steps are visible in the source note. Vault sync and backups are under your control.
-
-### Building and testing
-
-To reproduce the CI build from a clean checkout, run `npm ci` followed by `npm run release`. The build has no external npm dependencies. The lockfile records this for automated build verification.
-
-Run `npm run check` to rebuild and run the tests. The `npm run release` command also checks that the package and manifest versions match and stages the three files in a versioned directory under `dist/`. This command does not publish a release.
-
-The mind map uses [Cytoscape.js](https://js.cytoscape.org/) under the MIT license. See [third-party notices](THIRD_PARTY_NOTICES.txt) and [vendor details](vendor/README.md).
-
-Build before running `npm test` separately. The interface tests load the generated `main.js` and use a small DOM harness with a mock Obsidian API. The map tests run Cytoscape.js in headless mode. Visual checks in Obsidian and on a physical phone are still pending.
-
-### Publishing a release
-
-CI builds and tests branch pushes and pull requests with Node.js 22. It also checks the task form in Chrome at desktop and mobile widths in English and Russian.
-
-To publish a patch from a clean, up-to-date `main` branch, commit your changes first, then run:
-
-```sh
-npm version patch
-git push --follow-tags
-```
-
-Use `minor` for a feature release or `major` for a major release. npm updates `package.json` and `package-lock.json`, and the version hook updates `manifest.json`. npm commits all three files and creates an annotated tag without a leading `v`.
-
-Pushing a version tag starts the **Release** workflow. It checks the tag against both version files, runs CI, and attests the tested build before publishing `main.js`, `manifest.json`, and `styles.css` with generated release notes. Check the run under **Actions → Release**.
-
-To verify an existing release, select **Actions → Release → Run workflow** on `main` and enter its exact version. This run rebuilds the tag and creates attestations only if all three files match the published assets byte for byte. It leaves the release unchanged.
-
-## Commands and hotkeys
-
-Open the command palette and search for `Trigger List`. You can start a review or capture a task while working in any note.
-
-| Command | What it does |
-| --- | --- |
-| `Trigger List: Open Trigger List` | Open the workspace or switch to its existing tab. |
-| `Trigger List: Recall` | Start a [guided review](#recall-mode) without opening the board. |
-| `Trigger List: Add task` | Open the form for a single task. |
-| `Trigger List: Open task note` | Open the Markdown note that stores your tasks and categories. |
-| `Trigger List: Export a copy of the list` | Create and open a separate Markdown snapshot of the full list. |
-| `Trigger List: Undo last change` | Reverse the last change made through the plugin in this session. |
-
-These commands have no default shortcuts. To [assign a hotkey](https://obsidian.md/help/hotkeys), open **Settings → Hotkeys**, search for `Trigger List`, and select **+** next to a command. Press your preferred key combination and select **Save**.
+[How it works](#the-concept) · [Recall](#recall-mode) · [Views](#three-views-one-system) · [Use cases](#use-cases) · [Controls](#controls) · [Commands](#commands-and-hotkeys) · [Your data](#local-data-and-privacy)
 
 ## The concept
 
-A typical to-do list starts with a task you already know you need to do. Trigger List starts one step earlier by asking **“What might I be forgetting?”**
-
-Imagine you've checked off every task on your list. During a review, you reach **Personal Life → Promises** and remember you promised to recommend a book to your friend Maya. The category was empty, but seeing its name brought that promise back to mind. Once you've sent the recommendation, the category stays there for your next review.
-
-You don't need to know every detail in advance. **Write down the first concrete action.** If you remember the cover but can’t recall the title, “Find the book I promised to recommend to Maya” might be enough. Once you have it in your hands, you may remember the chapter Maya would love and the passage you wanted to share. Often, taking the first step brings the rest to mind.
-
-A trigger is a cue that brings something to your attention. A category can help you remember a commitment. Completing a task can reveal the next step. A date can bring a plan back into view when it's time to act.
-
-### How much should you write down?
-
-**One action you can take now is usually enough.** Add one or two follow-up steps if you might forget them, especially when there's a wait between actions. Leave out the details that will be obvious once you start.
-
-| Situation | Too much detail | Just enough |
-| --- | --- | --- |
-| Recommend a book | Walk to the shelf → Find the book → Read the title → Open the chat → Type the title → Send | Find the book I promised to recommend to Maya |
-| Arrange a repair | Find the plumber's number → Open the phone app → Dial → Ask for a quote → Check email → Forward the quote → Wait for approval → Book the visit | Ask the plumber for a quote → Forward it to the landlord when it arrives → Book the visit after approval |
-
-In the second example, the quote and the approval might arrive days apart. Those are the points where a reminder can help you pick up where you left off.
+A trigger is a cue that brings something to your attention. Three kinds of triggers help you remember what to do and when.
 
 ### Context triggers
 
-Review the areas of your life and see what comes to mind. Even an empty category can prompt a useful question.
+A category gives you a starting point for a question. Try these during your next review.
 
-- **Health → Healthcare → Dentist** — When was my last checkup?
-- **Personal Life → Promises** — What did I promise someone I'd do?
+- **Personal Life → Promises** — What did I promise someone I’d do?
 - **Personal Life → Home / Cottage → Repairs** — What have I been putting off fixing?
 - **Work → Projects → Unresolved Issues** — Is anyone waiting for my input?
 
@@ -109,7 +48,28 @@ Use **Show from** to choose when a task should appear. For example, after a dent
 
 The task stays in its chosen column. If it also depends on a previous step, it appears in your active list once the date has arrived and that step is complete.
 
-### Why four Kanban columns?
+### How much should you write down?
+
+**One action you can take now is usually enough.** If you remember the book cover but can’t recall the title, start with “Find the book I promised to recommend to Maya.” Once you have it in your hands, you may remember the passage you wanted to share.
+
+You don’t need to plan every detail in advance. Add one or two follow-up steps if you might forget them, especially when there's a wait between actions. Leave out the details that will be obvious once you start.
+
+| Situation | Too much detail | Just enough |
+| --- | --- | --- |
+| Recommend a book | Walk to the shelf → Find the book → Read the title → Open the chat → Type the title → Send | Find the book I promised to recommend to Maya |
+| Arrange a repair | Find the plumber's number → Open the phone app → Dial → Ask for a quote → Check email → Forward the quote → Wait for approval → Book the visit | Ask the plumber for a quote → Forward it to the landlord when it arrives → Book the visit after approval |
+
+In the second example, the quote and the approval might arrive days apart. Those are the points where a reminder can help you pick up where you left off.
+
+## Three views, one system
+
+Switch views at any time. All three use the same tasks and categories.
+
+- **Kanban** helps you decide what to do today and put those tasks in order.
+- **Outline** lets you work through one category at a time and reorganize its branches.
+- **Mind map** shows how tasks connect, including the steps that will become available later.
+
+## Why four Kanban columns?
 
 Recall brings up a mix of promises, ideas, and things you're waiting for. If they all sit in one list, you have to sort them out in your head every time you look for something to do. The four columns let you make that decision once and revisit it when something changes.
 
@@ -126,78 +86,21 @@ Recall brings up a mix of promises, ideas, and things you're waiting for. If the
 
 When the quote arrives, check off the card. If the price gives you pause, “Is the repair worth it?” might be your next question for **Think about**. You can complete a card in any column, so there's no need for a separate **Done** column. Use **Show completed** to review finished work.
 
-## Recall mode
-
-Select **Recall** in the toolbar or run **Trigger List: Recall** from the command palette to review your categories one at a time. The session follows the first three levels of the tree in order, including empty categories, regardless of your current filters.
-
-1. **Health**
-2. **Health → Healthcare**
-3. **Health → Healthcare → Dentist**
-4. **Health → Healthcare → Checkup**
-
-Type a task and press Enter or select **Add task**. Each task is saved immediately in **To do** under the current category. Add as many as you like, or leave the field empty and select **Next** to skip a prompt. Use **Back** to revisit a category and **Finish** to see how many tasks you added.
-
-Closing the session keeps saved tasks. The next session starts at the beginning.
-
-## The workflow
-
-1. **Recall** — Walk through your areas of responsibility.
-2. **Capture** — Write down anything that comes to mind.
-3. **Decide** — Choose what to do with each item.
-4. **Act** — Work on the steps available to you.
-5. **Review** — Revisit open commitments and look for anything you missed.
-
 ## Use cases
 
-### Clear your mind
+- **Clear your mind.** Capture ideas in Recall and sort them later. Move an undecided idea from **To do** to **Think about**.
+- **Plan your day.** Choose what fits in **Do today** and put the first action at the top.
+- **Review your week.** Check **Waiting** for overdue replies, revisit **Think about**, and turn on **Show deferred** to see what’s coming up.
+- **Plan a project.** In **Next steps**, add independent actions side by side so they become available together. Nest a step under another if it depends on it.
+- **Resume after a break.** Filter by category and turn on **Show completed** to see where you left off. Open **Mind map** to preview later steps.
 
-When you feel overwhelmed, open **Recall** and walk through your categories. Record tasks, ideas, and promises as you remember them. Leave decisions about priorities for a second pass.
+## Recall mode
 
-### Perform a weekly review
+Select **Recall** in the toolbar or run **Trigger List: Recall** from the command palette. A session visits the first three levels of your category tree in order, including empty categories, regardless of the filters on your board.
 
-Scan each area of your life, including branches with no open tasks. Check what you're waiting for, revisit undecided items, and show deferred tasks to see what's coming up.
+Press Enter or select **Add task** to save a task immediately in **To do** under the current category. You can add several tasks to the same category. Leave the field empty and select **Next** to move on, or use **Back** to revisit a prompt.
 
-### Capture a thought
-
-Add a task as soon as it occurs to you. If you're unsure where it belongs, leave the category blank and organize it later.
-
-### Decide what to do next
-
-After Recall, review the new cards in **To do**. Use the [four Kanban questions](#why-four-kanban-columns) to decide which cards to move. An idea you captured during the review can go straight to **Think about** without becoming a commitment.
-
-### Plan your day
-
-Move the tasks you intend to tackle today into **Do today**. Arrange them in the order you want to work on them.
-
-### Plan a multi-step project
-
-While the details are fresh, add the actions that should follow each step. Put independent actions side by side under the same predecessor so they become available together.
-
-### Defer a task
-
-If a trip is months away, set **Show from** on your packing task to two weeks before departure. It will appear in your chosen column when it's time to prepare.
-
-### Track delegated work
-
-After requesting a quote, move the task to **Waiting** and record who owes you a reply in the task notes. Review the column periodically to decide when to follow up.
-
-### See the bigger picture
-
-Open Mind map to explore your responsibilities and planned actions. Collapse familiar branches and focus on an area you haven't reviewed recently.
-
-### Resume after a break
-
-Filter by the relevant category and show completed tasks to see where you left off. Check the next available action and preview later steps in Mind map.
-
-## Three views, one system
-
-| View | When to use it |
-| --- | --- |
-| **Mind map** | Explore areas of your life and visualize future actions. |
-| **Outline** | Review categories systematically and organize tasks within them. |
-| **Kanban** | Decide what to do, prioritize tasks, and plan your day. |
-
-All three views share the same tasks and categories. A change you make in one view carries over to the others.
+Select **Finish** at the end to see how many tasks you added. If you close the session early, your saved tasks remain and the next session starts at the beginning.
 
 ## Controls
 
@@ -215,8 +118,6 @@ Drag a card above or below another card. In Kanban, dropping it in an empty part
 
 On a phone, swipe to scroll the board or hold a card for about 0.4 seconds and drag it to the highlighted position. Hold it near an edge to scroll. You can also tap the title, expand **Card order**, and choose a position in the selected column. To delete a task on mobile, open its editor.
 
-Install the plugin files on each device. A symbolic link to a folder on your Mac will only work on that Mac.
-
 ### Dates and dependencies
 
 In **Start date**, set **Show from** to a local calendar date. The board checks for a new day every 30 seconds and when you return to the app. Enable **Show deferred** to edit a future date or clear it. Each column's calendar badge counts unfinished deferred tasks matching the search and category filter.
@@ -233,17 +134,35 @@ Select a node on the map or in the sidebar list to see its details. Double-click
 
 Dashed borders and ◷ mark steps waiting for earlier actions. You can edit these steps before they become available. Toggle **Planned triggers** to hide them. Future dates still follow **Show deferred**. The map can show completed predecessors and steps from other categories to explain a dependency.
 
-## Design philosophy
+## Commands and hotkeys
 
-- **Free your mind.** Write down commitments so you can stop rehearsing them.
-- **Protect your attention.** Keep future steps out of your daily list until you can act on them.
-- **Make remembering easier.** Keep useful prompts even when their categories are empty.
-- **Plan ahead.** Capture follow-up actions while you still have the context.
-- **Stay flexible.** Adapt the category tree to your own life and workflow.
-- **Own your data.** Keep your tasks in a readable Markdown file in your Obsidian vault.
+Open the command palette and search for `Trigger List`. You can start a review or capture a task while working in any note.
 
----
+| Command | What it does |
+| --- | --- |
+| `Trigger List: Open Trigger List` | Open the workspace or switch to its existing tab. |
+| `Trigger List: Recall` | Start a [guided review](#recall-mode) without opening the board. |
+| `Trigger List: Add task` | Open the form for a single task. |
+| `Trigger List: Open task note` | Open the Markdown note that stores your tasks and categories. |
+| `Trigger List: Export a copy of the list` | Create and open a separate Markdown snapshot of the full list. |
+| `Trigger List: Undo last change` | Reverse the last change made through the plugin in this session. |
+
+These commands have no default shortcuts. To [assign a hotkey](https://obsidian.md/help/hotkeys), open **Settings → Hotkeys**, search for `Trigger List`, and select **+** next to a command. Press your preferred key combination and select **Save**.
+
+## Local data and privacy
+
+Trigger List uses no telemetry or external services. The plugin opens `Trigger List.md` in the vault root regardless of the interface language. If that file is missing, it searches Markdown notes for the task block. It opens a single match, creates a new note if none match, or asks you to resolve a conflict if several match.
+
+The plugin stores tasks, categories, and map positions in the note. See the [Markdown format guide](MARKDOWN.md) before editing by hand. Keep the HTML comments intact. They preserve task IDs, order, dates, and dependencies. All future steps are visible in the source note. Vault sync and backups are under your control.
+
+## Manual installation
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the same [GitHub release](https://github.com/extead/obsidian-trigger-list/releases/latest).
+2. Place all three files in `.obsidian/plugins/trigger-list/` inside your vault.
+3. Restart Obsidian and enable **Trigger List** under **Settings → Community plugins**.
+
+The interface and starter categories use Russian when Obsidian is set to Russian and English otherwise.
 
 ## Author and license
 
-Trigger List is developed by [Maxim Perfilev](mailto:extead@gmail.com) and released under the [MIT License](LICENSE).
+Trigger List is developed by [Maxim Perfilev](mailto:extead@gmail.com) and released under the [MIT License](LICENSE). See the [development guide](DEVELOPMENT.md) for build, test, and release instructions.
