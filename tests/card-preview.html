@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Trigger List card preview</title>
+<link rel="stylesheet" href="../styles.css">
+<style>body{font:16px system-ui;max-width:620px;margin:auto;padding:12px;--background-primary:white;--background-modifier-border:#ddd;--text-normal:#222}</style><script>var module={exports:{}},require=()=>({setIcon:(el)=>el.textContent="×",Plugin:class{},ItemView:class{},Modal:class {open(){this.contentEl=document.body.appendChild(document.createElement('main'));this.onOpen()}close(){this.contentEl.remove()} }});</script>
+<body>
+<script src="../main.js"></script>
+<script>
+setLanguage(new URLSearchParams(location.search).get('lang'));
+const demo = {app:{},data:initialData(),mutate:async fn=>{fn(demo.data);renderDemo()}};
+function renderDemo(){
+ const host=document.querySelector('nav')||document.body.appendChild(document.createElement('nav'));
+ host.replaceChildren();button(host,translate('addTask'),()=>new EditModal(demo,'task').open());
+ for(const task of demo.data.tasks)button(host,task.title,()=>new EditModal(demo,'task',task).open());
+}
+renderDemo();new EditModal(demo,'task').open();
+</script></body>

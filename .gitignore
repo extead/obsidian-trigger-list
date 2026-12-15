@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+coverage/
+
+# Local Obsidian plugin data (including vaults linked for development)
+data.json
+
+# Local builds, release assets and backups
+/main.js
+/dist/
+*.bundle
