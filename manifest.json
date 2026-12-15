@@ -1,7 +1,7 @@
 {
   "id": "trigger-list",
   "name": "Trigger List",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "minAppVersion": "1.5.0",
   "description": "Recall tasks with guided category prompts, then organize them in a kanban board, mind map, or outline.",
   "author": "Maxim Perfilev",
