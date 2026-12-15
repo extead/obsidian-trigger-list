@@ -1,6 +1,6 @@
 {
   "name": "obsidian-trigger-list",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "private": true,
   "description": "Recall tasks with guided category prompts, then organize them in a kanban board, mind map, or outline.",
   "scripts": {
