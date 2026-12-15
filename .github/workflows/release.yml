@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release to verify and attest without publishing (x.y.z)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+    with:
+      tag: ${{ inputs.version || github.ref_name }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin
+          path: assets
+      - name: Compare existing release with the rebuilt files
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VERSION" --dir published \
+            --pattern main.js --pattern manifest.json --pattern styles.css
+          for file in main.js manifest.json styles.css; do
+            cmp "assets/$file" "published/$file"
+          done
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            assets/main.js
+            assets/manifest.json
+            assets/styles.css
+      - name: Publish GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" --verify-tag --generate-notes \
+            --title "Trigger List $VERSION" \
+            assets/main.js assets/manifest.json assets/styles.css

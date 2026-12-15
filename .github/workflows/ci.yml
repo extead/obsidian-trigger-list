@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate release tag
+        if: inputs.tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Match tag to manifest
+        if: inputs.tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "$TAG" = "$(node -p "require('./manifest.json').version")"
+      - name: Build, run tests and check package version
+        run: npm run release
+      - name: Test desktop and mobile layouts in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/check-card-browser.cjs
+      - uses: actions/upload-artifact@v7
+        if: inputs.tag
+        with:
+          name: plugin
+          path: |
+            dist/${{ inputs.tag }}/main.js
+            dist/${{ inputs.tag }}/manifest.json
+            dist/${{ inputs.tag }}/styles.css
+          if-no-files-found: error
+          retention-days: 7

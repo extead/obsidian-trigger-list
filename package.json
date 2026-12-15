@@ -4,6 +4,7 @@
   "private": true,
   "description": "Recall tasks with guided category prompts, then organize them in a kanban board, mind map, or outline.",
   "scripts": {
+    "version": "node scripts/version.cjs",
     "build": "node scripts/build.cjs",
     "test": "node --test tests/*.test.cjs",
     "check": "npm run build && npm test",

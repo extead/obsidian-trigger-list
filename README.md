@@ -4,14 +4,14 @@
 
 Trigger List is an Obsidian plugin that helps you recall unfinished business, capture commitments, and decide what to do next. You can plan several steps ahead and keep future actions out of your daily task list until they become relevant.
 
-[Getting started](#getting-started) · [Commands](#commands-and-hotkeys) · [Concept](#the-concept) · [Use cases](#use-cases) · [Views](#three-views-one-system) · [Controls](#controls) · [Markdown format](#markdown-format)
+[Getting started](#getting-started) · [Commands](#commands-and-hotkeys) · [Concept](#the-concept) · [Use cases](#use-cases) · [Views](#three-views-one-system) · [Controls](#controls) · [Markdown format](MARKDOWN.md)
 
 ## Getting started
 
 Requires Obsidian 1.5.0 or later. The interface and starter categories use Russian when Obsidian is set to Russian and English otherwise. A new list starts with [the full set of starter categories](CATEGORIES.md) and no tasks.
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the same GitHub release. For a source checkout, run `npm run build` with Node.js 22 or later to generate `main.js`. No dependency installation is required.
-2. Put the three files in `<vault>/.obsidian/plugins/trigger-list/`. Restart Obsidian and enable **Trigger List** under **Settings → Community plugins**.
+2. Put the three files in `.obsidian/plugins/trigger-list/` inside your vault. Restart Obsidian and enable **Trigger List** under **Settings → Community plugins**.
 3. Run **Trigger List: Open Trigger List** from the command palette. Choose **Recall** to review the starter categories or **+ Task** to capture a single task.
 
 ### Local data and privacy
@@ -22,11 +22,28 @@ The plugin stores tasks, categories, and map positions in the note. Keep the HTM
 
 ### Building and testing
 
-Run `npm run check` to rebuild and run the tests. Run `npm run release` to repeat these checks and stage the three GitHub release assets in `dist/<version>/`. Use the exact manifest version as the release tag, without a leading `v`.
+Run `npm run check` to rebuild and run the tests. For a local release build, `npm run release` also checks that the package and manifest versions match and stages the three files in a versioned directory under `dist/`. This command does not publish a release.
 
 The mind map uses [Cytoscape.js](https://js.cytoscape.org/) under the MIT license. See [third-party notices](THIRD_PARTY_NOTICES.txt) and [vendor details](vendor/README.md).
 
 Build before running `npm test` separately. The interface tests load the generated `main.js` and use a small DOM harness with a mock Obsidian API. The map tests run Cytoscape.js in headless mode. Visual checks in Obsidian and on a physical phone are still pending.
+
+### Publishing a release
+
+CI builds and tests branch pushes and pull requests with Node.js 22. It also checks the task form in Chrome at desktop and mobile widths in English and Russian.
+
+To publish a patch from a clean, up-to-date `main` branch, commit your changes first, then run:
+
+```sh
+npm version patch
+git push --follow-tags
+```
+
+Use `minor` for a feature release or `major` for a major release. The version hook updates `manifest.json` alongside `package.json`. npm commits both files and creates an annotated tag without a leading `v`.
+
+Pushing a version tag starts the **Release** workflow. It checks the tag against both version files, runs CI, and attests the tested build before publishing `main.js`, `manifest.json`, and `styles.css` with generated release notes. Check the run under **Actions → Release**.
+
+To verify an existing release, select **Actions → Release → Run workflow** on `main` and enter its exact version. This run rebuilds the tag and creates attestations only if all three files match the published assets byte for byte. It leaves the release unchanged.
 
 ## Commands and hotkeys
 
@@ -213,32 +230,6 @@ Drag the background to pan and drag nodes to reposition them. Scroll, pinch, or 
 Select a node on the map or in the sidebar list to see its details. Double-click or double-tap to edit. Collapsing a category also hides follow-up steps in other categories. Arrows link each step to its predecessor. The sidebar shows the step's own category.
 
 Dashed borders and ◷ mark steps waiting for earlier actions. You can edit these steps before they become available. Toggle **Planned triggers** to hide them. Future dates still follow **Show deferred**. The map can show completed predecessors and steps from other categories to explain a dependency.
-
-## Markdown format
-
-Choose **⋯ → Open note** to edit the source. Keep frontmatter and other text outside the marked block. The plugin preserves that text and reloads manual edits after a short delay.
-
-```markdown
-<!-- trigger-list:start -->
-- **Work**
-  - **Projects**
-    - [ ] Prepare the presentation #tl/today
-      > Show the team on Friday
-    - [ ] Get a reply from the client #tl/waiting
-- **Home**
-  - [ ] Buy a lamp #tl/todo
-  - [x] Pay the internet bill #tl/todo
-<!-- trigger-list:end -->
-```
-
-- Indent each level with two spaces or one tab. Categories are list items with optional bold formatting. Tasks use `[ ]` or `[x]` and belong at the top level or under a category. Use indented `>` lines for notes.
-- End a title with `#tl/today`, `#tl/todo`, `#tl/think`, or `#tl/waiting`. The default is `#tl/todo`.
-- The plugin generates IDs and order numbers for new items. Keep existing comments such as `<!-- tl:step-id order:1 after:previous-id start:2026-12-08 -->`. Each step can reference one existing predecessor. Cycles are invalid.
-- Node coordinates use `pos:x,y`. The map center uses `<!-- tl:map layout:mindmap-v1 pos:x,y -->`. Use **Undo** to reverse position changes.
-
-If the block contains unsupported text, fix it before saving through the plugin. If the note changes during a save, wait for the board to reload and retry. When moving or renaming the note in Obsidian, keep only one active task block in the vault. Your sync service handles conflicts between devices.
-
-**⋯ → Export a copy** creates a separate snapshot with readable status labels. Changes to that copy do not sync back. The plugin leaves legacy `data.json` files untouched and does not import their contents.
 
 ## Design philosophy
 
