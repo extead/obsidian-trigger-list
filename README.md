@@ -22,7 +22,9 @@ The plugin stores tasks, categories, and map positions in the note. Keep the HTM
 
 ### Building and testing
 
-Run `npm run check` to rebuild and run the tests. For a local release build, `npm run release` also checks that the package and manifest versions match and stages the three files in a versioned directory under `dist/`. This command does not publish a release.
+To reproduce the CI build from a clean checkout, run `npm ci` followed by `npm run release`. The build has no external npm dependencies. The lockfile records this for automated build verification.
+
+Run `npm run check` to rebuild and run the tests. The `npm run release` command also checks that the package and manifest versions match and stages the three files in a versioned directory under `dist/`. This command does not publish a release.
 
 The mind map uses [Cytoscape.js](https://js.cytoscape.org/) under the MIT license. See [third-party notices](THIRD_PARTY_NOTICES.txt) and [vendor details](vendor/README.md).
 
@@ -39,7 +41,7 @@ npm version patch
 git push --follow-tags
 ```
 
-Use `minor` for a feature release or `major` for a major release. The version hook updates `manifest.json` alongside `package.json`. npm commits both files and creates an annotated tag without a leading `v`.
+Use `minor` for a feature release or `major` for a major release. npm updates `package.json` and `package-lock.json`, and the version hook updates `manifest.json`. npm commits all three files and creates an annotated tag without a leading `v`.
 
 Pushing a version tag starts the **Release** workflow. It checks the tag against both version files, runs CI, and attests the tested build before publishing `main.js`, `manifest.json`, and `styles.css` with generated release notes. Check the run under **Actions → Release**.
 
