@@ -207,6 +207,22 @@ test('outline keyboard reordering preserves categories, statuses and keyboard fo
   await plugin.undo(); assert.deepEqual(plugin.data.tasks.map(t => t.id), ['a', 'b']);
 });
 const byClass = (root, cls) => all(root).filter(x => x.className.split(' ').includes(cls));
+test('Recall command waits for the note and saves a task without opening a view', async () => {
+  const plugin = new TriggerPlugin();
+  await plugin.onload();
+  const command = plugin.commands.find(cmd => cmd.id === 'recall');
+  assert.equal(command.name, 'Вспомнить');
+  await command.callback();
+  const form = byClass(Modal.current.contentEl, 'tl-recall-form')[0];
+  form.children[0].value = 'Записаться на осмотр';
+  await form.fire('submit');
+  const [task] = readNote(plugin.noteFile.text).tasks;
+  assert.equal(task.title, 'Записаться на осмотр');
+  assert.equal(task.categoryId, plugin.data.categories[0].id);
+  assert.equal(plugin.leaves.length, 0);
+  Modal.current.close();
+  clearTimeout(plugin.reloadTimer);
+});
 test('Recall walks three levels in tree order and captures multiple tasks per prompt', async () => {
   const { plugin, view } = await setup();
   await plugin.mutate(d => {
@@ -814,6 +830,7 @@ test('English fallback opens and saves an existing Russian task note', async () 
     assert.equal(plugin.notePath, note.path);
     assert.equal(plugin.app.vault.getAbstractFileByPath('Trigger List.md'), null);
     assert.equal(plugin.commands.find(cmd => cmd.id === 'open').name, 'Open Trigger List');
+    assert.equal(plugin.commands.find(cmd => cmd.id === 'recall').name, 'Recall');
     const view = viewConstructor({}, plugin);
     plugin.leaves.push({ view });
     await view.onOpen();

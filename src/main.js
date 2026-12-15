@@ -369,7 +369,7 @@ class TriggerView extends ItemView {
   constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.query = ''; this.category = ''; this.showDone = false; this.showScheduled = false; this.showCategories = false; this.showPlanned = true; this.mapState = {}; this.collapsed = new Set(); }
   getViewType() { return VIEW; }
   getDisplayText() { return translate('pluginName'); }
-  getIcon() { return 'git-branch'; }
+  getIcon() { return 'shovel'; }
   async onOpen() {
     this.disposeDateWatcher();
     this.onDateResume = () => this.plugin.refreshForDate();
@@ -403,7 +403,7 @@ class TriggerView extends ItemView {
       const b = button(tabs, label, () => p.setView(id), p.data.view === id ? 'is-active' : ''); b.setAttribute('aria-pressed', String(p.data.view === id));
     }
     button(toolbar, translate('addTask'), () => this.editTask({ categoryId: this.category || null }), 'mod-cta');
-    button(toolbar, translate('recall'), () => new RecallModal(p).open());
+    button(toolbar, translate('recall'), () => p.startRecall());
     const filterButton = button(toolbar, translate('filters'), () => {
       this.filtersOpen = !this.filtersOpen;
       filters.hidden = !this.filtersOpen;
@@ -796,8 +796,9 @@ class TriggerPlugin extends Plugin {
         view.cancelCardDrag?.(); view.disposeCardEffects(); view.disposeDateWatcher(); view.disposeMap();
       }
     });
-    this.addRibbonIcon('git-branch', translate('pluginName'), () => this.open());
+    this.addRibbonIcon('shovel', translate('pluginName'), () => this.open());
     this.addCommand({ id: 'open', name: translate('openCommand'), callback: () => this.open() });
+    this.addCommand({ id: 'recall', name: translate('recall'), callback: () => this.startRecall() });
     this.addCommand({ id: 'open-note', name: translate('openNoteCommand'), callback: () => this.openNote() });
     this.addCommand({ id: 'add-task', name: translate('addTaskCommand'), callback: () => new EditModal(this, 'task').open() });
     this.addCommand({ id: 'export', name: translate('exportCommand'), callback: () => this.exportMarkdown() });
@@ -876,6 +877,14 @@ class TriggerPlugin extends Plugin {
     return this.enqueue(async () => { try { await this.readSource(); } catch (e) { this.reportStorageError(e); } });
   }
   setView(view) { this.data.view = view; this.refresh(); }
+  async startRecall() {
+    await this.queue;
+    if (this.storageError || this.source === null) {
+      new Notice(this.storageError || translate('noteUnavailable'));
+      return;
+    }
+    new RecallModal(this).open();
+  }
   async openNote() {
     await this.queue;
     const file = this.app.vault.getAbstractFileByPath(this.notePath);

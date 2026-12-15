@@ -4,7 +4,7 @@
 
 Trigger List is an Obsidian plugin that helps you recall unfinished business, capture commitments, and decide what to do next. You can plan several steps ahead and keep future actions out of your daily task list until they become relevant.
 
-[Getting started](#getting-started) · [Concept](#the-concept) · [Use cases](#use-cases) · [Views](#three-views-one-system) · [Controls](#controls) · [Markdown format](#markdown-format)
+[Getting started](#getting-started) · [Commands](#commands-and-hotkeys) · [Concept](#the-concept) · [Use cases](#use-cases) · [Views](#three-views-one-system) · [Controls](#controls) · [Markdown format](#markdown-format)
 
 ## Getting started
 
@@ -27,6 +27,21 @@ Run `npm run check` to rebuild and run the tests. Run `npm run release` to repea
 The mind map uses [Cytoscape.js](https://js.cytoscape.org/) under the MIT license. See [third-party notices](THIRD_PARTY_NOTICES.txt) and [vendor details](vendor/README.md).
 
 Build before running `npm test` separately. The interface tests load the generated `main.js` and use a small DOM harness with a mock Obsidian API. The map tests run Cytoscape.js in headless mode. Visual checks in Obsidian and on a physical phone are still pending.
+
+## Commands and hotkeys
+
+Open the command palette and search for `Trigger List`. You can start a review or capture a task while working in any note.
+
+| Command | What it does |
+| --- | --- |
+| `Trigger List: Open Trigger List` | Open the workspace or switch to its existing tab. |
+| `Trigger List: Recall` | Start a [guided review](#recall-mode) without opening the board. |
+| `Trigger List: Add task` | Open the form for a single task. |
+| `Trigger List: Open task note` | Open the Markdown note that stores your tasks and categories. |
+| `Trigger List: Export a copy of the list` | Create and open a separate Markdown snapshot of the full list. |
+| `Trigger List: Undo last change` | Reverse the last change made through the plugin in this session. |
+
+These commands have no default shortcuts. To [assign a hotkey](https://obsidian.md/help/hotkeys), open **Settings → Hotkeys**, search for `Trigger List`, and select **+** next to a command. Press your preferred key combination and select **Save**.
 
 ## The concept
 
@@ -94,7 +109,7 @@ When the quote arrives, check off the card. If the price gives you pause, “Is 
 
 ## Recall mode
 
-Select **Recall** in the toolbar to review your categories one at a time. The session follows the first three levels of the tree in order, including empty categories, regardless of your current filters.
+Select **Recall** in the toolbar or run **Trigger List: Recall** from the command palette to review your categories one at a time. The session follows the first three levels of the tree in order, including empty categories, regardless of your current filters.
 
 1. **Health**
 2. **Health → Healthcare**
