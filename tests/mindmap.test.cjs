@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const cytoscape = require('../vendor/cytoscape.min.cjs');
-const { buildGraph, createGraph, graphStyle } = require('../src/mindmap');
-const { newNote, readNote, validate } = require('../src/model');
-const fixture = () => ({ version: 1, view: 'mindmap', categories: [
+const { buildGraph, createGraph, graphStyle, mindmapLayout, saveMapPositions } = require('../src/mindmap');
+const { newNote, readNote, writeNote, validate } = require('../src/model');
+const fixture = () => ({ view: 'mindmap', categories: [
   { id: 'home', title: 'Дом', parentId: null }, { id: 'repair', title: 'Ремонт', parentId: 'home' }, { id: 'work', title: 'Работа', parentId: null }
 ], tasks: [
   { id: 'seal', title: 'Шов', status: 'today', categoryId: 'repair', done: false },
@@ -65,7 +65,6 @@ test('all map coordinates survive Markdown roundtrip and stale session positions
   assert.deepEqual(graph.cy.getElementById('task:pipe').position(), data.tasks[1].mapPosition); graph.destroy();
   saved.tasks[0].mapPosition = { x: Infinity, y: 0 }; assert.throws(() => validate(saved), /Invalid map position/);
 });
-const { mindmapLayout, MAP_LAYOUT } = require('../src/mindmap');
 test('mindmap layout is deterministic, centered and spreads main branches to both sides', () => {
   const elements = buildGraph(fixture()), positions = mindmapLayout(elements);
   assert.deepEqual(positions.root, { x: 0, y: 0 });
@@ -97,26 +96,30 @@ test('large two-sided trees leave enough space for long topics and parallel task
     assert.ok(dx >= (sizes[a].width + sizes[b].width) / 2 || dy >= (sizes[a].height + sizes[b].height) / 2, `Topics overlap: ${a}, ${b}`);
   }
 });
-test('legacy network coordinates are ignored in mindmap mode, current manual positions are retained', () => {
+test('saving a filtered map preserves positions of hidden nodes across edits', () => {
   const data = fixture();
-  data.mapPosition = { x: 9000, y: 9000 }; data.tasks[0].mapPosition = { x: -9000, y: -9000 };
-  const graph = createGraph(null, buildGraph(data), { headless: true, restorePositions: false });
-  assert.deepEqual(graph.cy.getElementById('root').position(), { x: 0, y: 0 });
-  assert.notDeepEqual(graph.cy.getElementById('task:seal').position(), data.tasks[0].mapPosition);
-  graph.cy.getElementById('task:seal').position({ x: 500, y: 60 }); const state = graph.snapshot(); graph.destroy();
-  assert.equal(state.layout, MAP_LAYOUT);
-  const restored = createGraph(null, buildGraph(data), { headless: true, restorePositions: false, state });
-  assert.deepEqual(restored.cy.getElementById('task:seal').position(), { x: 500, y: 60 });
-  restored.destroy();
+  saveMapPositions(data, { root: { x: 0, y: 0 }, 'category:home': { x: 300, y: 50 } });
+  const source = newNote(data);
+  const edited = readNote(source);
+  edited.tasks[0].done = true;
+  saveMapPositions(edited, { root: { x: 5, y: 8 } });
+  const restored = readNote(writeNote(edited, source));
+  assert.deepEqual(restored.categories[0].mapPosition, { x: 300, y: 50 });
+  assert.deepEqual(restored.mapPosition, { x: 5, y: 8 });
 });
-test('new map layout marker roundtrips through the Markdown source', () => {
-  const data = fixture(); data.mapPosition = { x: 0, y: 0 }; data.mapLayout = MAP_LAYOUT;
-  const source = newNote(data); assert.match(source, /tl:map layout:mindmap-v1 pos:0,0/);
-  assert.equal(readNote(source).mapLayout, MAP_LAYOUT);
+
+test('only the current map layout marker is accepted', () => {
+  const data = fixture();
+  data.mapPosition = { x: 0, y: 0 };
+  const source = newNote(data);
+  assert.match(source, /tl:map layout:mindmap-v1 pos:0,0/);
+  for (const marker of ['', ' layout:unknown']) {
+    assert.throws(() => readNote(source.replace(' layout:mindmap-v1', marker)), /Unknown map layout/);
+  }
 });
 
 test('date-hidden tasks are not exposed as predecessor context on the mindmap', () => {
-  const data = { version: 1, view: 'mindmap', categories: [], tasks: [
+  const data = { view: 'mindmap', categories: [], tasks: [
     { id: 'parent', title: 'Отложено', categoryId: null, status: 'todo', done: true, startDate: '2026-12-09' },
     { id: 'child', title: 'Следом', categoryId: null, status: 'todo', done: false, afterId: 'parent' }
   ] };

@@ -2,7 +2,7 @@ require('../src/i18n').setLanguage('ru');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { initialData, validate, descendants, categoryPath, filteredTasks, markdown } = require('../src/model');
-const fixture = () => ({ version: 1, view: 'kanban', categories: [{ id: 'a', title: 'Работа', parentId: null }, { id: 'b', title: 'Проекты', parentId: 'a' }], tasks: [
+const fixture = () => ({ view: 'kanban', categories: [{ id: 'a', title: 'Работа', parentId: null }, { id: 'b', title: 'Проекты', parentId: 'a' }], tasks: [
   { id: 'one', title: 'Запустить проект', notes: 'В пятницу', categoryId: 'b', status: 'today', done: false },
   { id: 'two', title: 'Купить хлеб', categoryId: null, status: 'todo', done: true }
 ] });
@@ -79,7 +79,7 @@ test('list reorder keeps tasks in their category and preserves status', () => {
   assert.deepEqual(data.tasks.map(t => t.id), ['two', 'one']); assert.equal(data.tasks[0].status, 'todo');
 });
 const { taskAvailable, taskDescendants, saveTaskChain, removeTaskChain } = require('../src/model');
-const chainFixture = () => ({ version: 1, view: 'kanban', categories: [
+const chainFixture = () => ({ view: 'kanban', categories: [
   { id: 'home', title: 'Дом', parentId: null }, { id: 'work', title: 'Работа', parentId: null }
 ], tasks: [
   { id: 'seal', title: 'Сделать тёплый шов', categoryId: 'home', status: 'today', done: false },

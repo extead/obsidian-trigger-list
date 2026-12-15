@@ -1,4 +1,5 @@
 const { t: translate, starterCategories } = require('./i18n');
+const MAP_LAYOUT = 'mindmap-v1';
 const STATUS_KEYS = { today: 'statusToday', todo: 'statusTodo', think: 'statusThink', waiting: 'statusWaiting' };
 const statusLabels = () => Object.fromEntries(Object.entries(STATUS_KEYS).map(([id, key]) => [id, translate(key)]));
 const uid = () => globalThis.crypto.randomUUID();
@@ -22,10 +23,10 @@ function initialData() {
     }
   }
   add(groups);
-  return { version: 1, categories, tasks: [], view: 'kanban' };
+  return { categories, tasks: [], view: 'kanban' };
 }
 function validate(data) {
-  if (!data || data.version !== 1 || !Array.isArray(data.categories) || !Array.isArray(data.tasks)) throw Error(translate('invalidData'));
+  if (!data || !Array.isArray(data.categories) || !Array.isArray(data.tasks)) throw Error(translate('invalidData'));
   if (!['kanban', 'mindmap', 'outline'].includes(data.view)) throw Error(translate('invalidView'));
   const ids = new Set();
   for (const c of data.categories) {
@@ -54,7 +55,6 @@ function validate(data) {
       visited.add(afterId); afterId = taskMap.get(afterId).afterId;
     }
   }
-  if (data.mapLayout !== undefined && (data.mapLayout !== 'mindmap-v1' || !data.mapPosition)) throw Error(translate('invalidLayout'));
   for (const item of [data, ...data.categories, ...data.tasks]) if (item.mapPosition !== undefined) {
     if (!item.mapPosition || !['x', 'y'].every(axis => typeof item.mapPosition[axis] === 'number' && Number.isFinite(item.mapPosition[axis]) && Math.abs(item.mapPosition[axis]) <= 1e7)) throw Error(translate('invalidMapPosition'));
   }
@@ -124,7 +124,6 @@ module.exports = { statusLabels, uid, clean, initialData, validate, descendants,
 const NOTE_START = '<!-- trigger-list:start -->';
 const NOTE_END = '<!-- trigger-list:end -->';
 const DEFAULT_NOTE = 'Trigger List.md';
-const LEGACY_NOTE = 'Спусковые крючки.md';
 function noteSection(text) {
   const start = text.indexOf(NOTE_START), end = text.indexOf(NOTE_END);
   if (start < 0 || end < start || text.indexOf(NOTE_START, start + NOTE_START.length) >= 0 || text.indexOf(NOTE_END, end + NOTE_END.length) >= 0) {
@@ -137,7 +136,7 @@ function noteUnescape(value) { return value.replace(/\\([\\`*_[\]<>#])/g, '$1');
 const positionComment = item => item.mapPosition ? ` pos:${item.mapPosition.x},${item.mapPosition.y}` : '';
 function noteBody(data) {
   validate(data); const lines = [];
-  if (data.mapPosition) lines.push(`<!-- tl:map${data.mapLayout ? ` layout:${data.mapLayout}` : ''}${positionComment(data)} -->`);
+  if (data.mapPosition) lines.push(`<!-- tl:map layout:${MAP_LAYOUT}${positionComment(data)} -->`);
   function branch(parentId, depth) {
     const pad = '  '.repeat(depth);
     for (const t of data.tasks.filter(t => t.categoryId === parentId)) {
@@ -163,7 +162,7 @@ function newNote(data) {
 }
 function readNote(text, view = 'kanban') {
   const section = noteSection(text);
-  const data = { version: 1, view, categories: [], tasks: [] };
+  const data = { view, categories: [], tasks: [] };
   const ranks = new Map();
   const stack = []; let lastTask = null; let lastDepth = -1; let noteLines = [];
   const fail = (line, reason) => { throw Error(translate('parseLine', { line, reason })); };
@@ -175,11 +174,11 @@ function readNote(text, view = 'kanban') {
     if (spaces % 2) fail(line, translate('indentTwoSpaces'));
     const depth = spaces / 2;
     let content = raw.trim();
-    const mapPosition = content.match(/^<!-- tl:map(?: layout:([a-z0-9-]+))? pos:([-+\deE.]+),([-+\deE.]+) -->$/);
-    if (mapPosition) {
+    const mapPosition = content.match(/^<!-- tl:map layout:([a-z0-9-]+) pos:([-+\deE.]+),([-+\deE.]+) -->$/);
+    if (content.startsWith('<!-- tl:map ')) {
+      if (mapPosition?.[1] !== MAP_LAYOUT) fail(line, translate('invalidLayout'));
       if (depth !== 0 || data.mapPosition) fail(line, translate('singleMapPosition'));
       data.mapPosition = { x: Number(mapPosition[2]), y: Number(mapPosition[3]) };
-      if (mapPosition[1]) data.mapLayout = mapPosition[1];
       continue;
     }
     if (content.startsWith('>')) {
@@ -239,4 +238,4 @@ function moveTask(data, id, { targetId = null, after = false, status, categoryOn
   if (target) data.tasks.splice(data.tasks.findIndex(t => t.id === target.id) + (after ? 1 : 0), 0, task);
   else data.tasks.push(task);
 }
-Object.assign(module.exports, { DEFAULT_NOTE, LEGACY_NOTE, readNote, writeNote, newNote, moveTask, taskDescendants, taskAvailable, saveTaskChain, removeTaskChain, localDate, validDate, taskScheduled });
+Object.assign(module.exports, { DEFAULT_NOTE, readNote, writeNote, newNote, moveTask, taskDescendants, taskAvailable, saveTaskChain, removeTaskChain, localDate, validDate, taskScheduled });

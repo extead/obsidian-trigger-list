@@ -24,4 +24,4 @@ Choose **⋯ → Open note** to edit the source. Keep frontmatter and other text
 
 If the block contains unsupported text, fix it before saving through the plugin. If the note changes during a save, wait for the board to reload and retry. When moving or renaming the note in Obsidian, keep only one active task block in the vault. Your sync service handles conflicts between devices.
 
-**⋯ → Export a copy** creates a separate snapshot with readable status labels. Changes to that copy do not sync back. The plugin leaves legacy `data.json` files untouched and does not import their contents.
+**⋯ → Export a copy** creates a separate snapshot with readable status labels. Changes to that copy do not sync back.

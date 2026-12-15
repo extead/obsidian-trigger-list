@@ -1,9 +1,18 @@
 const { t: translate } = require('./i18n');
 const cytoscape = require('../vendor/cytoscape.min.cjs');
 const { filteredTasks, taskAvailable, descendants, categoryPath, taskScheduled, localDate } = require('./model');
-const MAP_LAYOUT = 'mindmap-v1';
 const BRANCH_COLORS = ['#7c83df', '#59a78d', '#d89059', '#be76a0', '#5899bb', '#b5a04b'];
 const STATUS_COLORS = { today: '#e45b64', todo: '#e0b32e', think: '#45a875', waiting: '#578fd8' };
+function saveMapPositions(data, positions) {
+  data.mapPosition = positions.root;
+  for (const [kind, items] of [['category', data.categories], ['task', data.tasks]]) {
+    for (const item of items) {
+      const position = positions[`${kind}:${item.id}`];
+      if (position) item.mapPosition = position;
+    }
+  }
+}
+
 function buildGraph(data, { query = '', category = '', showDone = false, showPlanned = true, showScheduled = false, today = localDate(), collapsed = new Set() } = {}) {
   const matches = filteredTasks(data, { query, category, showDone, showPlanned, showScheduled, today });
   const matchingIds = new Set(matches.map(t => t.id));
@@ -24,9 +33,11 @@ function buildGraph(data, { query = '', category = '', showDone = false, showPla
     while (c) { if (collapsed.has(c.id)) return true; c = categories.get(c.parentId); }
     return false;
   };
-  const elements = [{ data: { id: 'root', kind: 'root', label: translate('mapRoot') }, classes: 'root', ...(data.mapPosition ? { position: { ...data.mapPosition } } : {}) }];
+  const placement = item => item.mapPosition
+    ? { position: { ...item.mapPosition } } : {};
+  const elements = [{ data: { id: 'root', kind: 'root', label: translate('mapRoot') }, classes: 'root', ...placement(data) }];
   function node(kind, item, label, classes = '') {
-    elements.push({ data: { id: `${kind}:${item.id}`, kind, modelId: item.id, label, statusColor: STATUS_COLORS[item.status] || '#9298a3' }, ...(item.mapPosition ? { position: { ...item.mapPosition } } : {}), classes });
+    elements.push({ data: { id: `${kind}:${item.id}`, kind, modelId: item.id, label, statusColor: STATUS_COLORS[item.status] || '#9298a3' }, ...placement(item), classes });
   }
   for (const c of data.categories) if (visibleCategories.has(c.id) && !hiddenByCollapse(c.parentId)) node('category', c, `${collapsed.has(c.id) ? '▸ ' : ''}${c.title}`, 'category');
   for (const task of data.tasks) if (included.has(task.id) && !hiddenByCollapse(task.categoryId)) {
@@ -140,7 +151,7 @@ function graphStyle(colors = {}) {
     { selector: 'edge.planned-link', style: { 'line-style': 'dashed' } }
   ];
 }
-function createGraph(container, elements, { state = {}, colors, onSelect, onEdit, onPositions, restorePositions = true, headless = false } = {}) {
+function createGraph(container, elements, { state = {}, colors, onSelect, onEdit, onPositions, headless = false } = {}) {
   const cy = cytoscape({ ...(headless ? { headless: true } : { container }), elements, style: graphStyle(colors), styleEnabled: !headless, layout: { name: 'preset', fit: false }, minZoom: .08, maxZoom: 3, selectionType: 'single', boxSelectionEnabled: false });
   const layout = () => {
     const measurements = headless ? {} : Object.fromEntries(cy.nodes().map(node => [node.id(), { width: Math.max(60, node.outerWidth()), height: Math.max(32, node.outerHeight()) }]));
@@ -148,10 +159,10 @@ function createGraph(container, elements, { state = {}, colors, onSelect, onEdit
     cy.batch(() => { for (const node of cy.nodes()) node.position(coordinates[node.id()]); });
   };
   const saved = new Map();
-  for (const node of cy.nodes()) {
-    const explicit = restorePositions && elements.find(e => e.data.id === node.id())?.position;
-    const position = explicit || (state.layout === MAP_LAYOUT ? state.positions?.[node.id()] : undefined);
-    if (position) saved.set(node.id(), { ...position });
+  for (const { data, position } of elements) {
+    if (data.source) continue;
+    const point = position || state.positions?.[data.id];
+    if (point) saved.set(data.id, { ...point });
   }
   if (saved.size !== cy.nodes().length) layout();
   for (const [id, position] of saved) cy.getElementById(id).position(position);
@@ -173,8 +184,8 @@ function createGraph(container, elements, { state = {}, colors, onSelect, onEdit
     focus(id) { choose(id); const node = cy.getElementById(id); if (node.length && !headless) { cy.zoom(Math.max(cy.zoom(), .7)); cy.center(node); } },
     zoom(factor) { cy.zoom({ level: Math.min(3, Math.max(.08, cy.zoom() * factor)), renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } }); },
     fit() { cy.fit(undefined, 40); },
-    snapshot() { return { layout: MAP_LAYOUT, positions: positions(), zoom: cy.zoom(), pan: { ...cy.pan() }, selectedId: cy.$('node:selected').first().id() }; },
+    snapshot() { return { positions: positions(), zoom: cy.zoom(), pan: { ...cy.pan() }, selectedId: cy.$('node:selected').first().id() }; },
     destroy() { cy.destroy(); }
   };
 }
-module.exports = { buildGraph, graphStyle, createGraph, mindmapLayout, MAP_LAYOUT };
+module.exports = { buildGraph, graphStyle, createGraph, mindmapLayout, saveMapPositions };

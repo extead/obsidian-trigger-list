@@ -1,7 +1,7 @@
 const { t: translate, setLanguage } = require('./i18n');
 const { Plugin, ItemView, Modal, Notice, TFile, setIcon, getLanguage } = require('obsidian');
-const { statusLabels, uid, clean, initialData, validate, descendants, categoryPath, filteredTasks, markdown, DEFAULT_NOTE, LEGACY_NOTE, readNote, writeNote, newNote, moveTask, taskDescendants, taskAvailable, saveTaskChain, removeTaskChain, localDate, validDate, taskScheduled } = require('./model');
-const { buildGraph, createGraph, MAP_LAYOUT } = require('./mindmap');
+const { statusLabels, uid, clean, initialData, validate, descendants, categoryPath, filteredTasks, markdown, DEFAULT_NOTE, readNote, writeNote, newNote, moveTask, taskDescendants, taskAvailable, saveTaskChain, removeTaskChain, localDate, validDate, taskScheduled } = require('./model');
+const { buildGraph, createGraph, saveMapPositions } = require('./mindmap');
 const VIEW = 'trigger-list-view';
 function el(parent, tag, cls, text) {
   const node = parent.ownerDocument.createElement(tag);
@@ -767,21 +767,10 @@ class TriggerView extends ItemView {
     const color = (name, fallback) => computed?.getPropertyValue(name).trim() || fallback;
     this.graph = createGraph(viewport, elements, {
       state: this.mapState,
-      restorePositions: this.plugin.data.mapLayout === MAP_LAYOUT,
       colors: { text: color('--text-normal', '#d7dae0'), background: color('--background-primary', '#24272d'), secondary: color('--background-secondary', '#30343c'), line: color('--background-modifier-border', '#555b68'), accent: color('--interactive-accent', '#8e8ced') },
       headless: !viewport.ownerDocument.defaultView?.HTMLCanvasElement,
       onSelect, onEdit: edit,
-      onPositions: positions => this.plugin.safeMutate(data => {
-        if (data.mapLayout !== MAP_LAYOUT) {
-          delete data.mapPosition;
-          for (const item of [...data.categories, ...data.tasks]) delete item.mapPosition;
-        }
-        data.mapLayout = MAP_LAYOUT;
-        if (positions.root) data.mapPosition = positions.root;
-        for (const [kind, collection] of [['category', data.categories], ['task', data.tasks]]) for (const item of collection) {
-          const position = positions[`${kind}:${item.id}`]; if (position) item.mapPosition = position;
-        }
-      })
+      onPositions: positions => this.plugin.safeMutate(data => saveMapPositions(data, positions))
     });
   }
 }
@@ -831,29 +820,17 @@ class TriggerPlugin extends Plugin {
   async initializeNote() {
     const vault = this.app.vault;
     let file = vault.getAbstractFileByPath(DEFAULT_NOTE);
-    const legacy = vault.getAbstractFileByPath(LEGACY_NOTE);
-    const hasTaskBlock = async candidate => candidate instanceof TFile &&
-      (await vault.cachedRead(candidate)).includes('<!-- trigger-list:start -->');
-    if (file && legacy) {
-      const [currentHasTasks, legacyHasTasks] = await Promise.all([hasTaskBlock(file), hasTaskBlock(legacy)]);
-      if (currentHasTasks && legacyHasTasks) throw Error(translate('multipleNotes'));
-      if (legacyHasTasks) file = legacy;
-    } else if (!file && legacy instanceof TFile) {
-      file = legacy;
-    }
     if (!file) {
       // Find a renamed source note by its explicit markers, without any settings file.
-      const matches = [];
       for (const candidate of vault.getMarkdownFiles()) {
-        if (await hasTaskBlock(candidate)) matches.push(candidate);
+        if (!(await vault.cachedRead(candidate)).includes('<!-- trigger-list:start -->')) continue;
+        if (file) throw Error(translate('multipleNotes'));
+        file = candidate;
       }
-      if (matches.length > 1) throw Error(translate('multipleNotes'));
-      if (matches.length === 1) { file = matches[0]; this.notePath = file.path; }
-      else file = await vault.create(this.notePath, newNote(initialData()));
+      if (!file) file = await vault.create(DEFAULT_NOTE, newNote(initialData()));
     }
     if (!(file instanceof TFile)) throw Error(translate('notePathIsFolder'));
     this.notePath = file.path;
-    this.noteFile = file;
     await this.readSource();
   }
   async readSource() {
@@ -864,7 +841,7 @@ class TriggerPlugin extends Plugin {
       const next = readNote(text, this.data.view);
       this.data = next; this.source = text; this.undoStack = [];
     }
-    this.noteFile = file; this.storageError = null; this.refresh();
+    this.storageError = null; this.refresh();
   }
   reportStorageError(error) {
     const changed = this.storageError !== error.message;

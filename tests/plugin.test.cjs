@@ -37,6 +37,7 @@ class Vault {
 }
 class Plugin {
   constructor() { this.commands = []; this.leaves = []; this.openedFiles = []; this.app = { vault: new Vault(), workspace: { getLeavesOfType: () => this.leaves, onLayoutReady: fn => fn(), getLeaf: () => ({ openFile: async file => this.openedFiles.push(file) }) } }; }
+  get noteFile() { return this.app.vault.getAbstractFileByPath(this.notePath); }
   loadData() { throw Error('Legacy storage must never be read'); }
   saveData() { throw Error('Legacy storage must never be written'); }
   registerView(type, factory) { viewConstructor = factory; }
@@ -90,7 +91,7 @@ test('failed save keeps original state; queued mutations do not overwrite one an
 });
 test('unrelated note with default filename is not overwritten', async () => {
   const plugin = new TriggerPlugin(); const text = '# Моя личная заметка\nНе изменять';
-  const file = await plugin.app.vault.create('Спусковые крючки.md', text); await plugin.onload(); await plugin.ready;
+  const file = await plugin.app.vault.create('Trigger List.md', text); await plugin.onload(); await plugin.ready;
   assert.equal(file.text, text); assert.ok(plugin.storageError); await assert.rejects(plugin.mutate(d => d.tasks = []));
 });
 test('Kanban drag and drop updates status and survives reload', async () => {
@@ -411,15 +412,12 @@ test('map dragging persists coordinates and planned visibility is independent fr
   plugin.setView('mindmap'); assert.deepEqual(view.graph.cy.getElementById('task:s').position(), { x: 47.25, y: -99.5 });
   await view.onClose();
 });
-test('new mindmap replaces old graph layout and saves the new layout marker on placement', async () => {
+test('the first manual placement saves the map center and layout marker', async () => {
   const { plugin, view } = await setup();
-  await plugin.mutate(data => {
-    data.mapPosition = { x: 9999, y: 9999 }; data.categories[0].mapPosition = { x: 9999, y: -9999 };
-  });
+  assert.doesNotMatch(plugin.noteFile.text, /<!-- tl:map /);
   plugin.setView('mindmap'); assert.deepEqual(view.graph.cy.getElementById('root').position(), { x: 0, y: 0 });
   view.graph.cy.getElementById('root').position({ x: 10, y: 20 }).emit('dragfree'); await plugin.queue;
-  assert.equal(plugin.data.mapLayout, 'mindmap-v1'); assert.equal(readNote(plugin.noteFile.text).mapLayout, 'mindmap-v1');
-  assert.equal(find(view.contentEl, 'Разложить как mindmap'), undefined);
+  assert.match(plugin.noteFile.text, /<!-- tl:map layout:mindmap-v1 pos:10,20 -->/);
   assert.deepEqual(view.graph.cy.getElementById('root').position(), { x: 10, y: 20 });
   await view.onClose();
 });
@@ -818,7 +816,7 @@ test('English fallback opens and saves an existing Russian task note', async () 
   appLanguage = 'fr-FR';
   try {
     const plugin = new TriggerPlugin();
-    const note = await plugin.app.vault.create('Спусковые крючки.md', [
+    const note = await plugin.app.vault.create('Projects.md', [
       '# Спусковые крючки',
       '<!-- trigger-list:start -->',
       '- **Дом** <!-- tl:home -->',
@@ -860,10 +858,24 @@ test('new notes use a stable English filename and localized starter categories',
   } finally { appLanguage = 'ru'; }
 });
 
-test('two default notes with task data report a conflict before writing', async () => {
+test('the default note takes priority over a renamed copy without scanning the vault', async () => {
+  const plugin = new TriggerPlugin();
+  const vault = plugin.app.vault;
+  const source = '<!-- trigger-list:start -->\n- [ ] Original\n<!-- trigger-list:end -->';
+  const copy = await vault.create('Projects.md', source);
+  const primary = await vault.create('Trigger List.md', source.replace('Original', 'Current'));
+  vault.getMarkdownFiles = () => assert.fail('Unexpected vault scan');
+  await plugin.onload(); await plugin.ready;
+  assert.equal(plugin.storageError, null);
+  assert.equal(plugin.noteFile, primary);
+  assert.equal(plugin.data.tasks[0].title, 'Current');
+  assert.equal(copy.text, source);
+});
+
+test('multiple renamed task notes report a conflict when the default file is missing', async () => {
   const plugin = new TriggerPlugin();
   const source = '<!-- trigger-list:start -->\n- [ ] Existing task\n<!-- trigger-list:end -->';
-  const files = await Promise.all(['Trigger List.md', 'Спусковые крючки.md'].map(path => plugin.app.vault.create(path, source)));
+  const files = await Promise.all(['Tasks.md', 'Archive/Tasks.md'].map(path => plugin.app.vault.create(path, source)));
   await plugin.onload(); await plugin.ready;
   assert.match(plugin.storageError, /несколько заметок/);
   assert.equal(plugin.source, null);

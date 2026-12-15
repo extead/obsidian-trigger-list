@@ -16,7 +16,7 @@ Requires Obsidian 1.5.0 or later. The interface and starter categories use Russi
 
 ### Local data and privacy
 
-Trigger List works offline without an account, telemetry, or external services. On first use it looks for `Trigger List.md` or the [legacy filename](src/model.js#L127). If neither exists, it checks Markdown notes in the vault for a renamed task block before creating a new note. If multiple candidates contain task data, resolve the conflict before saving.
+Trigger List works offline without an account, telemetry, or external services. The plugin opens `Trigger List.md` in the vault root regardless of the interface language. If that file is missing, it searches Markdown notes for the task block. It opens a single match, creates a new note if none match, or asks you to resolve a conflict if several match.
 
 The plugin stores tasks, categories, and map positions in the note. Keep the HTML comments intact when editing by hand. They preserve task IDs, order, dates, and dependencies. All future steps are visible in the source note. Vault sync and backups are under your control.
 
