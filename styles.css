@@ -4,6 +4,11 @@
 .tl-toolbar, .tl-filters, .tl-tabs, .tl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-toolbar { padding-bottom: 8px; border-bottom: 1px solid var(--tl-line); gap: 6px; }
 .tl-toolbar button { min-height: 30px; font-size: 12px; }
+.tl-toolbar > button.tl-recall { background: var(--color-yellow); color: #1a1a1a; }
+@media (hover: hover) {
+  .tl-toolbar > button.tl-recall:hover { background: color-mix(in srgb, var(--color-yellow) 90%, white); }
+}
+.tl-toolbar > button.tl-recall:active { background: color-mix(in srgb, var(--color-yellow) 90%, black); }
 .tl-tabs { margin-right: auto; background: var(--background-secondary); padding: 2px; border-radius: 7px; gap: 2px; }
 .tl-tabs button { box-shadow: none; background: transparent; color: var(--text-muted); }
 .tl-tabs button.is-active { background: var(--background-primary); color: var(--text-normal); box-shadow: 0 1px 4px #0001; }

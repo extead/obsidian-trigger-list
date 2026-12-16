@@ -442,7 +442,7 @@ class TriggerView extends ItemView {
       const b = button(tabs, label, () => p.setView(id), p.data.view === id ? 'is-active' : ''); b.setAttribute('aria-pressed', String(p.data.view === id));
     }
     button(toolbar, translate('addTask'), () => this.editTask({ categoryId: this.category || null }), 'mod-cta');
-    button(toolbar, translate('recall'), () => p.startRecall());
+    button(toolbar, translate('recall'), () => p.startRecall(), 'tl-recall');
     const filterButton = button(toolbar, translate('filters'), () => {
       this.filtersOpen = !this.filtersOpen;
       filters.hidden = !this.filtersOpen;
