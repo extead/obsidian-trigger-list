@@ -1,5 +1,5 @@
 // Run with a locally available Playwright installation (NODE_PATH is supported).
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
@@ -45,6 +45,51 @@ async function checkForm(page, width, language) {
   assert.equal(await date.inputValue(), '2027-02-01');
   assert.equal(await title.inputValue(), 'Проверить форму');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (width <= 650) {
+    const notes = page.locator('textarea').first();
+    await notes.evaluate(node => { node.closest('details').open = true; });
+    await notes.fill('Long note\n'.repeat(40));
+    // Obsidian can report the iOS keyboard without a visualViewport resize.
+    await page.evaluate(() => {
+      document.body.classList.add('is-phone');
+      const root = document.documentElement;
+      root.style.setProperty('--safe-area-inset-top', '59px');
+      root.style.setProperty('--keyboard-height', '380px');
+    });
+    await page.waitForFunction(() => {
+      const note = document.querySelector('textarea').getBoundingClientRect();
+      const fields = document.querySelector('.tl-task-fields').getBoundingClientRect();
+      return note.top >= fields.top && note.bottom <= fields.bottom && fields.bottom <= innerHeight - 380;
+    });
+    assert.ok((await save.boundingBox()).y >= 59);
+    await title.focus();
+    await notes.focus();
+    const box = await notes.boundingBox();
+    assert.ok(box.y + box.height <= 844 - 380);
+    // Simulate an overlay keyboard without shrinking the layout viewport.
+    await page.evaluate(() => {
+      Object.defineProperties(visualViewport, {
+        height: { configurable: true, value: 320 },
+        offsetTop: { configurable: true, value: 80 }
+      });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await page.waitForFunction(() => {
+      const rect = document.querySelector('textarea').getBoundingClientRect();
+      const fields = document.querySelector('.tl-task-fields').getBoundingClientRect();
+      return rect.top >= fields.top && rect.bottom <= fields.bottom && fields.bottom <= 400;
+    });
+    assert.ok((await save.boundingBox()).y >= 80);
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty('--keyboard-height');
+      document.documentElement.style.removeProperty('--safe-area-inset-top');
+      document.body.classList.remove('is-phone');
+      delete visualViewport.height;
+      delete visualViewport.offsetTop;
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    assert.equal(await page.locator('.tl-viewport-clipped').count(), 0);
+  }
   await title.fill('Изменено');
   await save.click();
   await page.getByRole('button', { name: 'Изменено', exact: true }).waitFor();
@@ -56,7 +101,7 @@ async function checkForm(page, width, language) {
     ? { executablePath: process.env.CHROME_BIN }
     : { channel: 'chrome' };
   if (process.env.CHROME_SINGLE_PROCESS === '1') browserOptions.args = ['--single-process'];
-  const browser = await chromium.launch(browserOptions);
+  const browser = process.env.WEBKIT === '1' ? await webkit.launch() : await chromium.launch(browserOptions);
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);

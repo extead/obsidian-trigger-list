@@ -91,7 +91,7 @@ function saveTaskChain(data, root, following) {
   if (byId.size !== updates.length) throw Error(translate('duplicateStep'));
   data.tasks = data.tasks.filter(t => !originalIds.has(t.id) || byId.has(t.id)).map(t => byId.get(t.id) || t);
   const present = new Set(data.tasks.map(t => t.id));
-  for (const task of updates) if (!present.has(task.id)) data.tasks.push(task);
+  data.tasks = updates.filter(task => !present.has(task.id)).concat(data.tasks);
 }
 function removeTaskChain(data, id) {
   const ids = taskDescendants(data, id); data.tasks = data.tasks.filter(t => !ids.has(t.id));

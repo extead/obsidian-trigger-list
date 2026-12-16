@@ -170,3 +170,10 @@ test('date visibility and predecessor completion are independent conditions', ()
   assert.equal(filteredTasks(data, { today: '2026-12-07' }).some(t => t.id === 'pipe'), false);
   assert.equal(filteredTasks(data, { today: '2026-12-08' }).some(t => t.id === 'pipe'), true);
 });
+test('new task chains come first and editing an existing task keeps its position', () => {
+  const data = fixture();
+  const root = { ...data.tasks[0], id: 'new' };
+  saveTaskChain(data, root, [{ ...root, id: 'step', afterId: root.id }]);
+  saveTaskChain(data, { ...data.tasks[3], title: 'Изменено' }, []);
+  assert.deepEqual(data.tasks.map(t => t.id), ['new', 'step', 'one', 'two']);
+});

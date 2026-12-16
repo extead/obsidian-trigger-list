@@ -251,12 +251,12 @@ test('Recall walks three levels in tree order and captures multiple tasks per pr
     assert.equal(input.value, '');
   }
   const saved = readNote(plugin.noteFile.text).tasks;
-  assert.deepEqual(saved.map(t => t.title), ['Записаться', 'Уточнить цену']);
+  assert.deepEqual(saved.map(t => t.title), ['Уточнить цену', 'Записаться']);
   assert.ok(saved.every(t => t.categoryId === plugin.data.categories[2].id && t.status === 'todo'));
   await click('Далее');
   assert.equal(path(), 'Здоровье → Медицина → Медосмотр');
   await click('Назад');
-  assert.equal(byClass(root, 'tl-recall-captured')[0].children.length, 2);
+  assert.deepEqual(byClass(root, 'tl-recall-captured')[0].children.map(item => item.textContent), saved.map(t => t.title));
   await click('Далее');
   await click('Далее');
   assert.equal(path(), 'Работа');
@@ -668,7 +668,9 @@ test('future task creation, showing hidden tasks, editing and clearing dates per
   assert.equal(plugin.data.tasks[0].status, 'waiting');
   assert.equal(plugin.data.tasks[0].startDate, '2099-12-08');
   assert.equal(find(view.contentEl, 'На будущее'), undefined);
-  assert.equal(view.summary.textContent.includes('Отложено до даты: 1'), true);
+  const waiting = byClass(view.contentEl, 'tl-waiting')[0];
+  assert.equal(byClass(waiting, 'tl-count')[0].textContent, '0');
+  assert.equal(byClass(waiting, 'tl-scheduled-count')[0].attributes['aria-label'], 'Отложенных задач: 1');
   const toggle = all(view.contentEl).find(x => x.attributes['aria-label'] === 'Показывать отложенные');
   toggle.checked = true; await toggle.fire('change');
   assert.ok(find(view.contentEl, 'На будущее'));
@@ -689,6 +691,7 @@ test('scheduled tasks remain hidden in outline and mindmap until explicitly requ
   await plugin.mutate(d => d.tasks.push({ id: 'future', title: 'Будущая задача', categoryId: null, status: 'think', done: false, startDate: '2099-12-08' }));
   for (const mode of ['outline', 'mindmap', 'kanban']) {
     plugin.setView(mode);
+    assert.equal(byClass(view.contentEl, 'tl-summary').length, 0);
     assert.equal(view.tasks().length, 0);
     if (mode === 'mindmap') assert.equal(view.graph.cy.getElementById('task:future').length, 0);
     view.showScheduled = true; view.renderBody();

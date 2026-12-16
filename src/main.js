@@ -180,6 +180,42 @@ class MapHelpModal extends Modal {
   }
   onClose() { this.contentEl.replaceChildren(); }
 }
+function trackTaskViewport(dialog, fields) {
+  const doc = dialog.ownerDocument, win = doc.defaultView;
+  const viewport = win?.visualViewport;
+  if (!viewport) return;
+  const mobile = win.matchMedia('(max-width: 650px), (pointer: coarse) and (max-width: 1024px)');
+  function revealField() {
+    const field = doc.activeElement;
+    if (!mobile.matches || !fields.contains(field) || !field.matches('input, textarea')) return;
+    const bounds = fields.getBoundingClientRect(), rect = field.getBoundingClientRect();
+    if (rect.bottom > bounds.bottom - 10) fields.scrollTop += rect.bottom - bounds.bottom + 10;
+    else if (rect.top < bounds.top + 10) fields.scrollTop += rect.top - bounds.top - 10;
+  }
+  function update() {
+    // Some WebViews pan and shrink only the visual viewport over the keyboard.
+    const clipped = mobile.matches && viewport.scale === 1 && viewport.height < win.innerHeight - 1;
+    dialog.classList.toggle('tl-viewport-clipped', clipped);
+    if (clipped) {
+      dialog.style.setProperty('--tl-visible-height', viewport.height + 'px');
+      dialog.style.setProperty('--tl-visible-top', viewport.offsetTop + 'px');
+    }
+  }
+  const observer = new win.ResizeObserver(revealField);
+  observer.observe(fields);
+  fields.addEventListener('focusin', revealField);
+  viewport.addEventListener('resize', update);
+  viewport.addEventListener('scroll', update);
+  win.addEventListener('resize', update);
+  update();
+  return () => {
+    observer.disconnect();
+    fields.removeEventListener('focusin', revealField);
+    viewport.removeEventListener('resize', update);
+    viewport.removeEventListener('scroll', update);
+    win.removeEventListener('resize', update);
+  };
+}
 class EditModal extends Modal {
   constructor(plugin, kind, value = {}) { super(plugin.app); this.plugin = plugin; this.kind = kind; this.value = value; }
   onOpen() {
@@ -267,9 +303,10 @@ class EditModal extends Modal {
         }, expectedSource); this.close();
       } catch (e) { error.textContent = e.message; submit.disabled = false; }
     });
+    if (kind === 'task') this.stopTracking = trackTaskViewport(this.modalEl, fields);
     title.focus();
   }
-  onClose() { this.contentEl.replaceChildren(); }
+  onClose() { this.stopTracking?.(); this.contentEl.replaceChildren(); }
 }
 class RecallModal extends Modal {
   constructor(plugin) { super(plugin.app); this.plugin = plugin; }
@@ -354,13 +391,12 @@ class RecallModal extends Modal {
       error.textContent = '';
       try {
         await plugin.mutate(data => {
-          data.tasks.push({ id: uid(), title, categoryId: prompt.id, status: 'todo', done: false, notes: '' });
+          saveTaskChain(data, { id: uid(), title, categoryId: prompt.id, status: 'todo', done: false, notes: '' }, []);
         }, source);
         source = plugin.source;
-        prompt.captured.push(title);
+        prompt.captured.unshift(title);
         count++;
-        el(captured, 'li', '', title);
-        input.value = '';
+        show(index);
       } catch (e) { error.textContent = e.message; }
       finally { saving = false; updateControls(); input.focus(); }
     });
@@ -435,7 +471,7 @@ class TriggerView extends ItemView {
     scheduled.type = 'checkbox'; scheduled.checked = this.showScheduled; scheduled.setAttribute('aria-label', translate('showDeferred'));
     scheduled.addEventListener('change', () => { this.showScheduled = scheduled.checked; this.renderBody(); }); el(scheduledLabel, 'span', '', translate('showDeferred'));
     if (p.storageError) el(root, 'p', 'tl-error', translate('storageReadError', { message: p.storageError }));
-    this.summary = el(root, 'div', 'tl-summary'); this.body = el(root, 'div', 'tl-body'); this.renderBody();
+    this.body = el(root, 'div', 'tl-body'); this.renderBody();
   }
   renderBody() {
     this.updateFilterCount?.();
@@ -444,19 +480,6 @@ class TriggerView extends ItemView {
     this.cancelCardDrag?.();
     this.disposeMap();
     this.body.replaceChildren(); const tasks = this.tasks();
-    const scheduledCount = this.plugin.data.tasks.filter(t => !t.done && taskScheduled(t)).length;
-    const blocked = this.plugin.data.tasks.filter(t => !t.done && !taskAvailable(this.plugin.data, t)).length;
-    const summary = [translate('summary', {
-      total: tasks.length,
-      today: tasks.filter(task => task.status === 'today' && !task.done).length,
-      completed: this.plugin.data.tasks.filter(task => task.done).length
-    })];
-    if (scheduledCount) summary.push(translate('summaryDeferred', { count: scheduledCount }));
-    if (blocked) {
-      const key = this.plugin.data.view === 'mindmap' && this.showPlanned ? 'summaryPlanned' : 'summaryHidden';
-      summary.push(translate(key, { count: blocked }));
-    }
-    this.summary.textContent = summary.join(' · ');
     const mode = this.plugin.data.view;
     if (mode === 'mindmap') this.mindmap(tasks);
     else if (mode === 'outline') this.outline(tasks);

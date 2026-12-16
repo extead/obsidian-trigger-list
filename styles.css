@@ -11,9 +11,8 @@
 .tl-filters input[type=search] { flex: 1 1 200px; }
 .tl-filters select { max-width: 260px; min-width: 0; }
 .tl-check { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
-.tl-summary { color: var(--text-muted); font-size: 11px; margin: 10px 0; }
 .tl-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: 14px; align-items: start; padding-bottom: 16px; }
-.tl-body { position: relative; overflow: auto; }
+.tl-body { margin-top: 10px; position: relative; overflow: auto; }
 .tl-column { border-radius: 12px; background: var(--background-secondary); border: 1px solid var(--tl-line); padding: 12px; min-height: 240px; border-top: 3px solid var(--text-faint); }
 .tl-today, .tl-status-today { --tl-status-color: #e45b64; }
 .tl-todo, .tl-status-todo { --tl-status-color: #e0b32e; }
@@ -116,7 +115,6 @@
   .tl-filters input[type=search], .tl-filters select { min-height: 44px; font-size: 16px; }
   .tl-check { min-height: 36px; font-size: 11px; }
   .tl-check input[type=checkbox] { width: 20px; height: 20px; }
-  .tl-summary { line-height: 1.6; margin: 8px 0; }
   .tl-body { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
   .tl-board { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; }
   .tl-column { flex: 0 0 calc(100% - 24px); min-width: 240px; max-width: 360px; scroll-snap-align: start; padding: 10px; }
@@ -153,6 +151,30 @@
     max-height: calc(var(--tl-viewport) - 24px - 2 * var(--tl-inset));
     padding: 16px 20px 14px;
     overflow: hidden;
+  }
+  .modal.tl-task-dialog.tl-viewport-clipped {
+    --tl-window-height: var(--tl-visible-height);
+    --tl-window-top: var(--tl-visible-top);
+  }
+  /* Obsidian and visualViewport may report the same keyboard. Use the smaller available height. */
+  .is-phone .modal.tl-task-dialog,
+  .modal.tl-task-dialog.tl-viewport-clipped {
+    --tl-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --tl-bottom: max(var(--keyboard-height, 0px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    --tl-available: min(var(--tl-window-height, var(--tl-viewport)), calc(100vh - var(--tl-bottom)));
+    --tl-dialog-height: calc(var(--tl-available) - var(--tl-safe-top) - 24px);
+    position: fixed;
+    inset: calc(var(--tl-window-top, 0px) + var(--tl-safe-top) + 12px) 0 calc(100vh - var(--tl-window-top, 0px) - var(--tl-available) + 12px);
+    margin: auto;
+    height: fit-content;
+    max-height: var(--tl-dialog-height);
+    min-height: 0;
+    box-sizing: border-box;
+  }
+  .tl-task-fields textarea {
+    --tl-note-height: max(44px, calc(var(--tl-dialog-height, var(--tl-viewport) - 24px - 2 * var(--tl-inset)) - 110px));
+    min-height: min(110px, var(--tl-note-height));
+    max-height: var(--tl-note-height);
   }
   /* The task form has its own heading and close button. */
   .modal.tl-task-dialog > .modal-header,
