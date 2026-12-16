@@ -1,5 +1,5 @@
 const { t: translate, setLanguage } = require('./i18n');
-const { Plugin, ItemView, Modal, Notice, TFile, setIcon, getLanguage } = require('obsidian');
+const { Plugin, ItemView, MarkdownView, PluginSettingTab, Setting, Modal, Notice, TFile, setIcon, getLanguage } = require('obsidian');
 const { statusLabels, uid, clean, initialData, validate, descendants, categoryPath, filteredTasks, markdown, DEFAULT_NOTE, readNote, writeNote, newNote, moveTask, taskDescendants, taskAvailable, saveTaskChain, removeTaskChain, localDate, validDate, taskScheduled } = require('./model');
 const { buildGraph, createGraph, saveMapPositions } = require('./mindmap');
 const VIEW = 'trigger-list-view';
@@ -797,13 +797,81 @@ class TriggerView extends ItemView {
     });
   }
 }
+class TriggerSettings extends PluginSettingTab {
+  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  display() {
+    this.containerEl.replaceChildren();
+    new Setting(this.containerEl)
+      .setName(translate('autoOpen'))
+      .setDesc(translate('autoOpenHint'))
+      .addToggle(toggle => toggle.setValue(this.plugin.autoOpen).onChange(enabled => {
+        this.plugin.autoOpen = enabled;
+        this.plugin.savePreferences();
+      }));
+  }
+}
 class TriggerPlugin extends Plugin {
+  preferences(value) {
+    const key = 'trigger-list:preferences';
+    if (this.app.loadLocalStorage) {
+      return value ? this.app.saveLocalStorage(key, value) : this.app.loadLocalStorage(key);
+    }
+    // Obsidian before 1.8.7 lacks the vault-scoped storage helpers.
+    const legacyKey = key + ':' + this.app.vault.getName();
+    return value ? localStorage.setItem(legacyKey, JSON.stringify(value)) : JSON.parse(localStorage.getItem(legacyKey));
+  }
+  savePreferences() {
+    try { this.preferences({ autoOpen: this.autoOpen, view: this.data.view }); }
+    catch (e) { new Notice(translate('saveError', { message: e.message })); }
+  }
+  currentEditor() {
+    const workspace = this.app.workspace;
+    const editor = workspace.getActiveViewOfType(MarkdownView);
+    if (editor) return editor;
+    // The file explorer can keep focus while the note opens in the main pane.
+    const recent = workspace.getMostRecentLeaf()?.view;
+    return recent instanceof MarkdownView && recent.file === workspace.getActiveFile() ? recent : null;
+  }
+  scheduleAutoOpen() {
+    if (this.disposed) return;
+    clearTimeout(this.openTimer);
+    const request = this.openRequest = {};
+    const attempt = async (previous, retry = 0) => {
+      const editor = this.currentEditor();
+      if (!editor?.file || (previous && previous !== editor)) return;
+      const { leaf, file } = editor;
+      if (file.path !== this.notePath) {
+        this.markdownLeaves.delete(leaf);
+        return;
+      }
+      if (!this.autoOpen || this.markdownLeaves.has(leaf) || this.storageError || this.source === null) return;
+      try {
+        await leaf.setViewState({ type: VIEW, active: true });
+        // A busy leaf can resolve setViewState without applying the change.
+        if (this.openRequest !== request || leaf.view !== editor || editor.file !== file) return;
+        const delay = [50, 150, 400, 900][retry];
+        if (delay) this.openTimer = setTimeout(() => attempt(editor, retry + 1), delay);
+      } catch (error) {
+        console.error('Trigger List: failed to open task view', error);
+      }
+    };
+    this.openTimer = setTimeout(() => attempt(), 0);
+  }
   async onload() {
     setLanguage(getLanguage?.());
     this.day = localDate();
     const dayTimer = setInterval(() => this.refreshForDate(), 30000); dayTimer.unref?.();
     this.register(() => clearInterval(dayTimer));
     this.queue = Promise.resolve(); this.undoStack = []; this.data = initialData();
+    this.disposed = false;
+    this.autoOpen = true;
+    this.markdownLeaves = new WeakSet();
+    try {
+      const prefs = this.preferences();
+      this.autoOpen = prefs?.autoOpen !== false;
+      if (['kanban', 'mindmap', 'outline'].includes(prefs?.view)) this.data.view = prefs.view;
+    } catch (e) { console.warn('Trigger List: failed to read preferences', e); }
+    this.addSettingTab(new TriggerSettings(this.app, this));
     this.notePath = DEFAULT_NOTE; this.source = null; this.storageError = null;
     this.registerView(VIEW, leaf => new TriggerView(leaf, this));
     this.register(() => {
@@ -826,10 +894,14 @@ class TriggerPlugin extends Plugin {
     this.registerEvent(vault.on('rename', (file, oldPath) => {
       if (oldPath === this.notePath) { this.notePath = file.path; this.scheduleReload(); }
     }));
+    this.registerEvent(this.app.workspace.on('file-open', () => this.scheduleAutoOpen()));
+    this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.scheduleAutoOpen()));
+    this.register(() => { this.disposed = true; this.openRequest = null; clearTimeout(this.openTimer); });
     // The vault's file index is ready at this point, including during app startup.
     this.app.workspace.onLayoutReady(() => {
+      if (this.disposed) return;
       this.ready = this.enqueue(async () => {
-        try { await this.initializeNote(); } catch (e) { this.reportStorageError(e); }
+        try { await this.initializeNote(); this.scheduleAutoOpen(); } catch (e) { this.reportStorageError(e); }
       });
     });
   }
@@ -879,7 +951,7 @@ class TriggerPlugin extends Plugin {
   reloadFromNote() {
     return this.enqueue(async () => { try { await this.readSource(); } catch (e) { this.reportStorageError(e); } });
   }
-  setView(view) { this.data.view = view; this.refresh(); }
+  setView(view) { this.data.view = view; this.savePreferences(); this.refresh(); }
   async startRecall() {
     await this.queue;
     if (this.storageError || this.source === null) {
@@ -891,8 +963,11 @@ class TriggerPlugin extends Plugin {
   async openNote() {
     await this.queue;
     const file = this.app.vault.getAbstractFileByPath(this.notePath);
-    if (file instanceof TFile) await this.app.workspace.getLeaf('tab').openFile(file);
-    else new Notice(translate('noteMissing'));
+    if (!(file instanceof TFile)) return new Notice(translate('noteMissing'));
+    const leaf = this.app.workspace.getLeaf('tab');
+    this.markdownLeaves.add(leaf);
+    try { await leaf.openFile(file); }
+    catch (error) { this.markdownLeaves.delete(leaf); throw error; }
   }
   async open() {
     let leaf = this.app.workspace.getLeavesOfType(VIEW)[0];

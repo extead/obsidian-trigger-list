@@ -153,6 +153,8 @@ These commands have no default shortcuts. To [assign a hotkey](https://obsidian.
 
 Trigger List uses no telemetry or external services. The plugin opens `Trigger List.md` in the vault root regardless of the interface language. If that file is missing, it searches Markdown notes for the task block. It opens a single match, creates a new note if none match, or asks you to resolve a conflict if several match.
 
+Opening the task note shows Trigger List in the same tab. To edit Markdown, choose **⋯ → Open note** or run **Trigger List: Open task note**. To open Markdown by default, turn off **Settings → Trigger List → Open the task note in Trigger List**. This preference and the last selected view are saved locally for each vault on this device.
+
 The plugin stores tasks, categories, and map positions in the note. See the [Markdown format guide](MARKDOWN.md) before editing by hand. Keep the HTML comments intact. They preserve task IDs, order, dates, and dependencies. All future steps are visible in the source note. Vault sync and backups are under your control.
 
 ## Manual installation

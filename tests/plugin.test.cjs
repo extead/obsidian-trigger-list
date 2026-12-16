@@ -36,7 +36,22 @@ class Vault {
   emit(event, ...args) { for (const fn of this.events[event] || []) fn(...args); }
 }
 class Plugin {
-  constructor() { this.commands = []; this.leaves = []; this.openedFiles = []; this.app = { vault: new Vault(), workspace: { getLeavesOfType: () => this.leaves, onLayoutReady: fn => fn(), getLeaf: () => ({ openFile: async file => this.openedFiles.push(file) }) } }; }
+  constructor() {
+    this.commands = []; this.leaves = []; this.openedFiles = [];
+    const preferences = new Map();
+    const workspace = {
+      getLeavesOfType: () => this.leaves, onLayoutReady: fn => fn(),
+      on: (event, fn) => { workspace[event] = fn; },
+      getMostRecentLeaf: () => null,
+      getActiveViewOfType: type => workspace.editor instanceof type ? workspace.editor : null,
+      getLeaf: () => ({
+        openFile: async file => this.openedFiles.push(file)
+      })
+    };
+    this.app = { vault: new Vault(), workspace, loadLocalStorage: key => preferences.get(key),
+      saveLocalStorage: (key, value) => preferences.set(key, value) };
+  }
+  addSettingTab(tab) { this.settings = tab; }
   get noteFile() { return this.app.vault.getAbstractFileByPath(this.notePath); }
   loadData() { throw Error('Legacy storage must never be read'); }
   saveData() { throw Error('Legacy storage must never be written'); }
@@ -48,9 +63,19 @@ class Plugin {
 }
 class ItemView { constructor() { this.contentEl = new Element('div', document); } }
 class Modal { constructor() { this.modalEl = new Element('div', document); this.contentEl = new Element('div', document); } open() { Modal.current = this; this.onOpen(); } close() { this.onClose(); } }
+class MarkdownView {}
+class PluginSettingTab { constructor() { this.containerEl = new Element('div', document); } }
+class Setting {
+  constructor(container) { this.container = container; }
+  setName() { return this; }
+  setDesc() { return this; }
+  addToggle(configure) { configure(this); }
+  setValue(value) { this.container.enabled = value; return this; }
+  onChange(fn) { this.container.toggle = fn; }
+}
 let appLanguage = 'ru';
 const original = Module._load;
-Module._load = function(name, ...args) { return name === 'obsidian' ? { Plugin, ItemView, Modal, getLanguage: () => appLanguage, setIcon: (node, name) => node.setAttribute('data-icon', name), Notice: class { constructor(message) { notices.push(message); } }, TFile } : original.call(this, name, ...args); };
+Module._load = function(name, ...args) { return name === 'obsidian' ? { Plugin, ItemView, MarkdownView, PluginSettingTab, Setting, Modal, getLanguage: () => appLanguage, setIcon: (node, name) => node.setAttribute('data-icon', name), Notice: class { constructor(message) { notices.push(message); } }, TFile } : original.call(this, name, ...args); };
 const TriggerPlugin = require('../main.js'); Module._load = original;
 async function setup() { const plugin = new TriggerPlugin(); await plugin.onload(); await plugin.ready; clearTimeout(plugin.reloadTimer); const view = viewConstructor({}, plugin); plugin.leaves.push({ view }); await view.onOpen(); return { plugin, view }; }
 test('one data set renders in Kanban, mind map and outline with functional controls', async () => {
@@ -936,4 +961,147 @@ test('a failed render leaves the note editable and other tabs up to date', async
   clearTimeout(plugin.reloadTimer);
   assert.ok(find(view.contentEl, 'Другая вкладка'));
   assert.equal(readNote(plugin.noteFile.text).tasks.length, 1);
+});
+
+function markdownTab(plugin) {
+  const workspace = plugin.app.workspace;
+  const leaf = {
+    states: [],
+    async openFile(file) {
+      leaf.view = workspace.editor = Object.assign(new MarkdownView(), { file, leaf });
+      workspace['file-open']?.(file);
+    },
+    async setViewState(state) { leaf.states.push(state); leaf.view = workspace.editor = null; }
+  };
+  return leaf;
+}
+const afterOpen = () => new Promise(resolve => setTimeout(resolve, 5));
+
+test('only the current task note opens in place, including after a move', async () => {
+  const { plugin, view } = await setup();
+  const leaf = markdownTab(plugin), file = plugin.noteFile, vault = plugin.app.vault;
+  await leaf.openFile(file);
+  await afterOpen();
+  assert.deepEqual(leaf.states, [{ type: view.getViewType(), active: true }]);
+  const other = await vault.create('Other/Trigger List.md', file.text);
+  await leaf.openFile(file);
+  await leaf.openFile(other);
+  await afterOpen();
+  assert.equal(leaf.states.length, 1);
+  const old = file.path;
+  vault.files.delete(old); file.path = 'Projects/List.md'; vault.files.set(file.path, file);
+  vault.emit('rename', file, old);
+  await leaf.openFile(file);
+  await afterOpen();
+  assert.equal(leaf.states.length, 2);
+  clearTimeout(plugin.reloadTimer);
+});
+
+test('explicit Markdown tab stays editable across tab switches without exempting other tabs', async () => {
+  const { plugin } = await setup();
+  const leaf = markdownTab(plugin);
+  plugin.app.workspace.getLeaf = () => leaf;
+  await plugin.openNote();
+  await afterOpen();
+  const editor = plugin.app.workspace.editor;
+  const second = markdownTab(plugin);
+  await second.openFile(plugin.noteFile);
+  await afterOpen();
+  assert.equal(second.states.length, 1);
+  plugin.app.workspace.editor = editor;
+  plugin.app.workspace['file-open'](plugin.noteFile);
+  await afterOpen();
+  assert.equal(leaf.states.length, 0);
+  await leaf.openFile(await plugin.app.vault.create('Other.md', ''));
+  await afterOpen();
+  await leaf.openFile(plugin.noteFile);
+  await afterOpen();
+  assert.equal(leaf.states.length, 1);
+});
+
+test('auto-open and last view survive restart without changing Markdown', async () => {
+  const { plugin } = await setup();
+  const original = plugin.noteFile.text;
+  plugin.settings.display();
+  assert.equal(plugin.settings.containerEl.enabled, true);
+  plugin.settings.containerEl.toggle(false);
+  plugin.setView('outline');
+  const restarted = new TriggerPlugin();
+  restarted.app = plugin.app;
+  const leaf = markdownTab(restarted);
+  await restarted.onload(); await restarted.ready;
+  await leaf.openFile(plugin.noteFile); await afterOpen();
+  assert.equal(restarted.data.view, 'outline');
+  assert.equal(restarted.autoOpen, false);
+  assert.equal(leaf.states.length, 0);
+  restarted.settings.display();
+  restarted.settings.containerEl.toggle(true);
+  await leaf.openFile(plugin.noteFile);
+  await afterOpen();
+  assert.equal(leaf.states.length, 1);
+  assert.equal(plugin.noteFile.text, original);
+});
+
+test('restored Markdown tabs open after startup only if the task note is readable', async () => {
+  for (const valid of [true, false]) {
+    const plugin = new TriggerPlugin(), leaf = markdownTab(plugin);
+    const file = await plugin.app.vault.create('Trigger List.md', valid ? '<!-- trigger-list:start -->\n<!-- trigger-list:end -->' : 'broken');
+    await leaf.openFile(file);
+    await plugin.onload(); await plugin.ready; await afterOpen();
+    assert.equal(leaf.states.length, valid ? 1 : 0);
+  }
+});
+
+test('opening from the file explorer retries a busy leaf while focus stays in the sidebar', async () => {
+  const { plugin } = await setup();
+  const workspace = plugin.app.workspace, leaf = markdownTab(plugin);
+  workspace.getMostRecentLeaf = () => leaf;
+  workspace.getActiveFile = () => plugin.noteFile;
+  const apply = leaf.setViewState;
+  let attempts = 0;
+  leaf.setViewState = async state => { if (++attempts > 1) await apply(state); };
+  await leaf.openFile(plugin.noteFile);
+  workspace.editor = null;
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(attempts, 2);
+  assert.equal(leaf.states.length, 1);
+});
+
+test('activating a tab with the same file works without another file-open event', async () => {
+  const { plugin } = await setup();
+  const leaf = markdownTab(plugin);
+  await afterOpen();
+  leaf.view = plugin.app.workspace.editor = Object.assign(new MarkdownView(), { file: plugin.noteFile, leaf });
+  plugin.app.workspace['active-leaf-change'](leaf);
+  await afterOpen();
+  assert.equal(leaf.states.length, 1);
+});
+
+test('a busy task tab does not take focus back after navigating away', async () => {
+  const { plugin } = await setup();
+  const leaf = markdownTab(plugin);
+  let attempts = 0;
+  leaf.setViewState = async () => { attempts++; };
+  await leaf.openFile(plugin.noteFile);
+  await afterOpen();
+  await leaf.openFile(await plugin.app.vault.create('Different.md', ''));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(attempts, 1);
+});
+
+test('unloading while reading the note prevents a late tab switch', async () => {
+  const plugin = new TriggerPlugin(), leaf = markdownTab(plugin);
+  const cleanups = [];
+  plugin.register = fn => cleanups.push(fn);
+  const file = await plugin.app.vault.create('Trigger List.md', '<!-- trigger-list:start -->\n<!-- trigger-list:end -->');
+  await leaf.openFile(file);
+  let finish;
+  plugin.app.vault.read = () => new Promise(resolve => { finish = () => resolve(file.text); });
+  await plugin.onload();
+  await afterOpen();
+  for (const cleanup of cleanups) cleanup();
+  finish();
+  await plugin.ready;
+  await afterOpen();
+  assert.equal(leaf.states.length, 0);
 });
